@@ -1,6 +1,6 @@
 services:
   traefik:
-    image: traefik:v3.7.10
+    image: traefik:v3.8.0
     command:
       - "--api.dashboard=true"
       - "--providers.docker=true"
@@ -65,14 +65,14 @@ services:
     restart: unless-stopped  
 
   postgis:
-    image: postgis/postgis:17-3.6-alpine
+    image: postgis/postgis:19-3.7-alpine
     environment:
       - POSTGRES_DB=${POSTGRES_DB:-gis}
       - POSTGRES_USER=${POSTGRES_USER:-gisuser}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-gispass}
     volumes:
       - "./mvt-server/initdb:/docker-entrypoint-initdb.d"
-      - "postgis_data:/var/lib/postgresql/data"
+      - "postgis_data:/var/lib/postgresql"
     networks:
       - traefik
     restart: unless-stopped

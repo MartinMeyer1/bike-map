@@ -4,14 +4,14 @@ version: "3.8"
 
 services:
   postgis:
-    image: postgis/postgis:17-3.6-alpine
+    image: postgis/postgis:19-3.7-alpine
     environment:
       - POSTGRES_DB=gis
       - POSTGRES_USER=gisuser
       - POSTGRES_PASSWORD=gispass
     volumes:
       - "./mvt-server/initdb:/docker-entrypoint-initdb.d"
-      - "postgis_dev_data:/var/lib/postgresql/data"
+      - "postgis_dev_data:/var/lib/postgresql"
     ports:
       - "5432:5432"
     restart: unless-stopped
