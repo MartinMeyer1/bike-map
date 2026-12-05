@@ -5,7 +5,7 @@ import (
 
 	"bike-map/entities"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // Engagement interface for engagement-related operations (ratings, comments)

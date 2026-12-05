@@ -15,7 +15,7 @@ import (
 	"bike-map/interfaces"
 	"bike-map/utils"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // TileRequest represents a priority tile generation request

@@ -70,6 +70,22 @@ migration.
   in `frontend/src/types`); renaming a column in `init.sql` breaks the map.
 - Several files are not gofmt-clean; don't reformat unrelated code.
 
+## Updating dependencies
+
+- **PocketBase**: read its changelog before every bump (it ships in the
+  module: `$(go env GOMODCACHE)/ganigeorgiev.com/pocketbase/pocketbase@vX/CHANGELOG.md`).
+  It is pre-1.0 and minor versions regularly break the Go API (look for ⚠️).
+  Since v0.41 the module lives at `ganigeorgiev.com/pocketbase/pocketbase`,
+  not GitHub: `go list -m -versions github.com/pocketbase/pocketbase` stops
+  at v0.40.6 and is not the latest. Bump the JS SDK (`pocketbase` in
+  `frontend/package.json`) alongside it.
+- **SQLite**: PocketBase pins an exact `modernc.org/sqlite` (and the
+  `modernc.org/libc` that sqlite build needs). Our `go.mod` requires sqlite
+  directly (MBTiles backup), so keep it at **the version PocketBase's
+  `go.mod` requires**, never just "latest"; a mismatched sqlite/libc pair
+  can build and still break at runtime. Same for `modernc.org/libc`.
+- Bumping Go's `go` directive means bumping `golang:` in the `Dockerfile`.
+
 ## Running locally
 
 ```sh
