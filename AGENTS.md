@@ -113,8 +113,10 @@ cd frontend && npm test && npm run lint && npx tsc --noEmit
 ```
 
 CI (`.github/workflows/test.yml`) runs all of the above on pushes and PRs to
-`main` and `develop`, plus vulnerability scans (`govulncheck`, `npm audit`) that fail only when a
-fix exists (and, for Go, the code reaches the vulnerable function).
+`main` and `develop`. `.github/workflows/vulnerabilities.yml` scans
+dependencies (`govulncheck`, `npm audit`) on the same events and every night
+on `main`; it fails only when a fix exists (and, for Go, the code reaches the
+vulnerable function).
 
 Where things are tested:
 
