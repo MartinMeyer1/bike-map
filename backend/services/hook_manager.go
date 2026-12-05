@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/xml"
 	"fmt"
+	"io"
 	"log"
 	"strings"
 
 	"bike-map/entities"
+	"bike-map/utils"
 
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
@@ -86,6 +88,10 @@ func (h *HookManagerService) setupTrailHooks(app core.App) {
 	// Trail creation request validation
 	app.OnRecordCreateRequest().BindFunc(func(e *core.RecordRequestEvent) error {
 		if e.Collection.Name == "trails" {
+			if err := validateUploadedGPX(e.Record); err != nil {
+				return err
+			}
+
 			// Ignore for superusers
 			if e.HasSuperuserAuth() {
 				return e.Next()
@@ -101,6 +107,16 @@ func (h *HookManagerService) setupTrailHooks(app core.App) {
 			// Check if user has permission to create trails
 			if !h.authService.CanCreateTrails(reqInfo.Auth) {
 				return apis.NewForbiddenError("Only users with Editor or Admin role can create trails", nil)
+			}
+		}
+		return e.Next()
+	})
+
+	// Trail update request validation: a replacement GPX must be usable too
+	app.OnRecordUpdateRequest().BindFunc(func(e *core.RecordRequestEvent) error {
+		if e.Collection.Name == "trails" {
+			if err := validateUploadedGPX(e.Record); err != nil {
+				return err
 			}
 		}
 		return e.Next()
@@ -246,6 +262,27 @@ func (h *HookManagerService) setupFileDownloadHooks(app core.App) {
 
 		return nil
 	})
+}
+
+// validateUploadedGPX refuses a GPX file, newly uploaded to a trail, that the
+// tile pipeline cannot turn into a line: the trail would exist in PocketBase
+// but never appear on the map.
+func validateUploadedGPX(record *core.Record) error {
+	for _, file := range record.GetUnsavedFiles("file") {
+		reader, err := file.Reader.Open()
+		if err != nil {
+			return apis.NewBadRequestError("Could not read the GPX file.", nil)
+		}
+		data, err := io.ReadAll(reader)
+		reader.Close()
+		if err != nil {
+			return apis.NewBadRequestError("Could not read the GPX file.", nil)
+		}
+		if _, err := utils.ParseGPXFile(data); err != nil {
+			return apis.NewBadRequestError("The GPX file contains no usable track: "+err.Error(), nil)
+		}
+	}
+	return nil
 }
 
 // sanitizeFilename removes or replaces invalid characters from filenames

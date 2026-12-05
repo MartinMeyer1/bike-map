@@ -23,27 +23,84 @@ func NewCollectionService(cfg *config.Config, authService *AuthService) *Collect
 	}
 }
 
+// collectionRules holds a collection's API rules. A nil rule means superusers only.
+type collectionRules struct {
+	List, View, Create, Update, Delete *string
+}
+
+func (r collectionRules) applyTo(collection *core.Collection) {
+	collection.ListRule = r.List
+	collection.ViewRule = r.View
+	collection.CreateRule = r.Create
+	collection.UpdateRule = r.Update
+	collection.DeleteRule = r.Delete
+}
+
+// updateRules brings the rules of a collection created by an earlier version
+// of the app up to date, so that rule changes ship with a deploy.
+func updateRules(app core.App, collection *core.Collection, rules collectionRules) error {
+	rules.applyTo(collection)
+	if err := app.Save(collection); err != nil {
+		return fmt.Errorf("failed to update %s rules: %w", collection.Name, err)
+	}
+	return nil
+}
+
+func rule(r string) *string { return &r }
+
+// trailsRules: anyone may read. Editors and admins may upload, in their own
+// name only. The owner and admins may edit and delete, and so may any
+// signed-in user while the trail is not yet ridden. Only admins may change
+// the owner.
+func trailsRules() collectionRules {
+	editOrDelete := `@request.auth.id = owner || @request.auth.role = "Admin" || (@request.auth.id != "" && ridden = false)`
+	return collectionRules{
+		List:   rule(""),
+		View:   rule(""),
+		Create: rule(`@request.auth.id != "" && (@request.auth.role = "Editor" || @request.auth.role = "Admin") && @request.body.owner = @request.auth.id`),
+		Update: rule(`(` + editOrDelete + `) && (@request.body.owner:isset = false || @request.body.owner = owner || @request.auth.role = "Admin")`),
+		Delete: rule(editOrDelete),
+	}
+}
+
+// engagementRules covers ratings and comments: anyone may read, any signed-in
+// user may write in their own name, and only edit their own entries without
+// handing them to someone else. deleteRule differs between the two.
+func engagementRules(deleteRule string) collectionRules {
+	return collectionRules{
+		List:   rule(""),
+		View:   rule(""),
+		Create: rule(`@request.auth.id != "" && (@request.auth.role = "Viewer" || @request.auth.role = "Editor" || @request.auth.role = "Admin") && @request.body.user = @request.auth.id`),
+		Update: rule(`(@request.auth.id = user || @request.auth.role = "Admin") && (@request.body.user:isset = false || @request.body.user = user)`),
+		Delete: rule(deleteRule),
+	}
+}
+
+// Ratings may only be deleted by admins.
+func trailRatingsRules() collectionRules {
+	return engagementRules(`@request.auth.role = "Admin"`)
+}
+
+// Comments may be deleted by their author and by admins.
+func trailCommentsRules() collectionRules {
+	return engagementRules(`@request.auth.id = user || @request.auth.role = "Admin"`)
+}
+
+// ratingAverageRules: anyone may read; the backend writes, as a superuser.
+func ratingAverageRules() collectionRules {
+	adminOnly := `@request.auth.role = "Admin"`
+	return collectionRules{List: rule(""), View: rule(""), Create: rule(adminOnly), Update: rule(adminOnly), Delete: rule(adminOnly)}
+}
+
 // EnsureTrailsCollection creates the trails collection if it doesn't exist
 func (c *CollectionService) EnsureTrailsCollection(app core.App) error {
-	// Check if trails collection already exists
-	_, err := app.FindCollectionByNameOrId("trails")
-	if err == nil {
-		// Collection already exists
-		return nil
+	if existing, err := app.FindCollectionByNameOrId("trails"); err == nil {
+		return updateRules(app, existing, trailsRules())
 	}
 
 	// Create new collection
 	collection := core.NewBaseCollection("trails")
-	publicRule := ""
-	createRule := `@request.auth.id != "" && (@request.auth.role = "Editor" || @request.auth.role = "Admin")`
-	updateRule := `@request.auth.id = owner || @request.auth.role = "Admin" || (@request.auth.id != "" && ridden = false)`
-	deleteRule := `@request.auth.id = owner || @request.auth.role = "Admin" || (@request.auth.id != "" && ridden = false)`
-
-	collection.ListRule = &publicRule // Allow public read access
-	collection.ViewRule = &publicRule // Allow public read access
-	collection.CreateRule = &createRule
-	collection.UpdateRule = &updateRule
-	collection.DeleteRule = &deleteRule
+	trailsRules().applyTo(collection)
 
 	// Define schema fields
 	collection.Fields.Add(&core.AutodateField{
@@ -238,11 +295,8 @@ func (c *CollectionService) EnsureAdminAccount(app core.App) error {
 
 // EnsureTrailRatingsCollection creates the trail_ratings collection if it doesn't exist
 func (c *CollectionService) EnsureTrailRatingsCollection(app core.App) error {
-	// Check if trail_ratings collection already exists
-	_, err := app.FindCollectionByNameOrId("trail_ratings")
-	if err == nil {
-		// Collection already exists
-		return nil
+	if existing, err := app.FindCollectionByNameOrId("trail_ratings"); err == nil {
+		return updateRules(app, existing, trailRatingsRules())
 	}
 
 	// Get the trails collection to reference it
@@ -253,18 +307,7 @@ func (c *CollectionService) EnsureTrailRatingsCollection(app core.App) error {
 
 	// Create new collection
 	collection := core.NewBaseCollection("trail_ratings")
-
-	// Access rules - Viewers+ can read, create, update their own; Admins can delete any
-	publicRule := ""
-	createRule := `@request.auth.id != "" && @request.auth.role != "" && (@request.auth.role = "Viewer" || @request.auth.role = "Editor" || @request.auth.role = "Admin")`
-	updateRule := `@request.auth.id = user || @request.auth.role = "Admin"`
-	deleteRule := `@request.auth.role = "Admin"`
-
-	collection.ListRule = &publicRule   // Allow public read access
-	collection.ViewRule = &publicRule   // Allow public read access
-	collection.CreateRule = &createRule // Viewers+ can create
-	collection.UpdateRule = &updateRule // Users can update their own ratings
-	collection.DeleteRule = &deleteRule // Only Admins can delete
+	trailRatingsRules().applyTo(collection)
 
 	// Define schema fields
 	collection.Fields.Add(&core.AutodateField{
@@ -315,11 +358,8 @@ func (c *CollectionService) EnsureTrailRatingsCollection(app core.App) error {
 
 // EnsureTrailCommentsCollection creates the trail_comments collection if it doesn't exist
 func (c *CollectionService) EnsureTrailCommentsCollection(app core.App) error {
-	// Check if trail_comments collection already exists
-	_, err := app.FindCollectionByNameOrId("trail_comments")
-	if err == nil {
-		// Collection already exists
-		return nil
+	if existing, err := app.FindCollectionByNameOrId("trail_comments"); err == nil {
+		return updateRules(app, existing, trailCommentsRules())
 	}
 
 	// Get the trails collection to reference it
@@ -330,18 +370,7 @@ func (c *CollectionService) EnsureTrailCommentsCollection(app core.App) error {
 
 	// Create new collection
 	collection := core.NewBaseCollection("trail_comments")
-
-	// Access rules - Viewers+ can read, create, update their own; Admins can delete any
-	publicRule := ""
-	createRule := `@request.auth.id != "" && @request.auth.role != "" && (@request.auth.role = "Viewer" || @request.auth.role = "Editor" || @request.auth.role = "Admin")`
-	updateRule := `@request.auth.id = user || @request.auth.role = "Admin"`
-	deleteRule := `@request.auth.id = user || @request.auth.role = "Admin"`
-
-	collection.ListRule = &publicRule   // Allow public read access
-	collection.ViewRule = &publicRule   // Allow public read access
-	collection.CreateRule = &createRule // Viewers+ can create
-	collection.UpdateRule = &updateRule // Users can update their own comments
-	collection.DeleteRule = &deleteRule // Users can delete their own, Admins can delete any
+	trailCommentsRules().applyTo(collection)
 
 	// Define schema fields
 	collection.Fields.Add(&core.AutodateField{
@@ -388,11 +417,8 @@ func (c *CollectionService) EnsureTrailCommentsCollection(app core.App) error {
 
 // EnsureRatingAverageCollection creates the rating_average collection if it doesn't exist
 func (c *CollectionService) EnsureRatingAverageCollection(app core.App) error {
-	// Check if rating_average collection already exists
-	_, err := app.FindCollectionByNameOrId("rating_average")
-	if err == nil {
-		// Collection already exists
-		return nil
+	if existing, err := app.FindCollectionByNameOrId("rating_average"); err == nil {
+		return updateRules(app, existing, ratingAverageRules())
 	}
 
 	// Get the trails collection to reference it
@@ -403,16 +429,7 @@ func (c *CollectionService) EnsureRatingAverageCollection(app core.App) error {
 
 	// Create new collection
 	collection := core.NewBaseCollection("rating_average")
-
-	// Access rules - Public read access, only system/admin can write
-	publicRule := ""
-	adminOnlyRule := `@request.auth.role = "Admin"`
-
-	collection.ListRule = &publicRule      // Allow public read access
-	collection.ViewRule = &publicRule      // Allow public read access
-	collection.CreateRule = &adminOnlyRule // Only admins can create (system will handle this)
-	collection.UpdateRule = &adminOnlyRule // Only admins can update (system will handle this)
-	collection.DeleteRule = &adminOnlyRule // Only admins can delete
+	ratingAverageRules().applyTo(collection)
 
 	// Define schema fields
 	collection.Fields.Add(&core.AutodateField{
