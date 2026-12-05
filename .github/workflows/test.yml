@@ -74,6 +74,17 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      # Like govulncheck above: fail only when npm knows a fix.
+      - name: npm audit (fixable vulnerabilities)
+        run: |
+          npm audit --json > audit.json || true
+          fixable=$(jq -r '.vulnerabilities[] | select(.fixAvailable != false)
+            | "\(.name) (\(.severity)): \([.via[] | if type == "object" then .url else . end] | join(", "))"' audit.json)
+          if [ -n "$fixable" ]; then
+            echo "$fixable"
+            exit 1
+          fi
+          echo "No fixable vulnerability."
       - run: npm run lint
       - run: npx tsc --noEmit
       - run: npm test

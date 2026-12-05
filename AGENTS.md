@@ -85,6 +85,8 @@ migration.
   `go.mod` requires**, never just "latest"; a mismatched sqlite/libc pair
   can build and still break at runtime. Same for `modernc.org/libc`.
 - Bumping Go's `go` directive means bumping `golang:` in the `Dockerfile`.
+- **TypeScript**: stays on 6.x until `typescript-eslint` accepts 7
+  (`npm view typescript-eslint peerDependencies`).
 
 ## Running locally
 
@@ -103,8 +105,8 @@ cd frontend && npm test && npm run lint && npx tsc --noEmit
 ```
 
 CI (`.github/workflows/test.yml`) runs all of the above on pushes and PRs to
-`main` and `develop`, plus a vulnerability scan (`govulncheck`) that fails
-only on vulnerabilities the code reaches and a released version fixes.
+`main` and `develop`, plus vulnerability scans (`govulncheck`, `npm audit`) that fail only when a
+fix exists (and, for Go, the code reaches the vulnerable function).
 
 Where things are tested:
 
