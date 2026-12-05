@@ -101,8 +101,10 @@ Where things are tested:
   — real PostGIS: tile index, where tiles draw a trail (decoded, < 2 m),
   property contract, deleted/moved trails leave no ghost, full chain from a
   PocketBase change to the served tile.
-- `backend/apiHandlers/frontend_test.go` — serving the built frontend: deep
-  links, asset caching, the API not swallowed by the SPA fallback.
+- `backend/apiHandlers/*_test.go` — HTTP caching and routing: the built
+  frontend (deep links, assets, the API not swallowed by the SPA fallback)
+  and tiles (empty ones must be browser-cacheable too: MapLibre re-requests
+  the z12 tile at every zoom past it).
 - `backend/utils/gpx_test.go` — GPX parsing, plus a fuzz test
   (`go test -fuzz=FuzzParseGPXFile ./utils/`).
 - `frontend/src/**/*.test.ts` — Vitest: GPX round trip, tile feature
