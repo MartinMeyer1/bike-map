@@ -1,6 +1,6 @@
 services:
   traefik:
-    image: traefik:v3.7.10
+    image: traefik:v3.8.0@sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17
     command:
       - "--api.dashboard=true"
       - "--providers.docker=true"
@@ -65,14 +65,14 @@ services:
     restart: unless-stopped  
 
   postgis:
-    image: postgis/postgis:17-3.6-alpine
+    image: postgis/postgis:19-3.7-alpine@sha256:db5eb6a1798c1779ef8365329f9ac5ee5cb22bc619dfccb0e9bebd2f7a94294d
     environment:
       - POSTGRES_DB=${POSTGRES_DB:-gis}
       - POSTGRES_USER=${POSTGRES_USER:-gisuser}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-gispass}
     volumes:
       - "./mvt-server/initdb:/docker-entrypoint-initdb.d"
-      - "postgis_data:/var/lib/postgresql/data"
+      - "postgis_data:/var/lib/postgresql"
     networks:
       - traefik
     restart: unless-stopped
@@ -105,8 +105,8 @@ services:
         condition: service_healthy
     labels:
       - "traefik.enable=true"
-      # API routes on main domain
-      - "traefik.http.routers.backend-api.rule=Host(`${BASE_DOMAIN}`) && PathPrefix(`/api`)"
+      # API and frontend on main domain (/brouter has its own, more specific router)
+      - "traefik.http.routers.backend-api.rule=Host(`${BASE_DOMAIN}`)"
       - "traefik.http.routers.backend-api.entrypoints=websecure"
       - "traefik.http.routers.backend-api.tls.certresolver=myresolver"
       - "traefik.http.routers.backend-api.middlewares=cors-all"
@@ -118,8 +118,8 @@ services:
       - "traefik.http.routers.backend-admin.tls.certresolver=myresolver"
       - "traefik.http.routers.backend-admin.service=backend-admin"
       - "traefik.http.services.backend-admin.loadbalancer.server.port=8090"
-      # Redirect HTTP to HTTPS for API
-      - "traefik.http.routers.backend-api-http.rule=Host(`${BASE_DOMAIN}`) && PathPrefix(`/api`)"
+      # Redirect HTTP to HTTPS for API and frontend
+      - "traefik.http.routers.backend-api-http.rule=Host(`${BASE_DOMAIN}`)"
       - "traefik.http.routers.backend-api-http.entrypoints=web"
       - "traefik.http.routers.backend-api-http.service=backend-api"
       - "traefik.http.routers.backend-api-http.middlewares=redirect-to-https,cors-all"
@@ -128,23 +128,6 @@ services:
       - "traefik.http.routers.backend-admin-http.entrypoints=web"
       - "traefik.http.routers.backend-admin-http.service=backend-admin"
       - "traefik.http.routers.backend-admin-http.middlewares=redirect-to-https"
-    networks:
-      - traefik
-    restart: unless-stopped
-
-  frontend:
-    image: ghcr.io/martinmeyer1/bike-map-frontend:main
-    labels:
-      - "traefik.enable=true"
-      # Frontend on main domain
-      - "traefik.http.routers.frontend.rule=Host(`${BASE_DOMAIN}`)"
-      - "traefik.http.routers.frontend.entrypoints=websecure"
-      - "traefik.http.routers.frontend.tls.certresolver=myresolver"
-      - "traefik.http.services.frontend.loadbalancer.server.port=80"
-      # Redirect HTTP to HTTPS
-      - "traefik.http.routers.frontend-http.rule=Host(`${BASE_DOMAIN}`)"
-      - "traefik.http.routers.frontend-http.entrypoints=web"
-      - "traefik.http.routers.frontend-http.middlewares=redirect-to-https"
     networks:
       - traefik
     restart: unless-stopped

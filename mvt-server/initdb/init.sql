@@ -170,7 +170,8 @@ BEGIN
             t.description,
             t.level,
             CASE
-                WHEN t.tags IS NOT NULL THEN array_to_string(ARRAY(SELECT jsonb_array_elements_text(t.tags)), ',')
+                -- tags can be JSON null (PocketBase's empty JSON field), not just SQL NULL
+                WHEN jsonb_typeof(t.tags) = 'array' THEN array_to_string(ARRAY(SELECT jsonb_array_elements_text(t.tags)), ',')
                 ELSE NULL
             END as tags,
             t.owner_id,
@@ -208,7 +209,7 @@ BEGIN
                     (t.elevation_data->'profile'->-1->>'elevation')::REAL
                 ELSE NULL
             END as elevation_end_meters,
-            t.rating_average,
+            t.rating_average::REAL AS rating_average, -- DECIMAL would reach the tile as a string
             t.rating_count,
             t.comment_count,
             t.ridden,

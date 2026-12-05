@@ -4,7 +4,7 @@ import (
 	"bike-map/config"
 	"bike-map/entities"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // AuthService handles authentication and authorization logic

@@ -15,7 +15,7 @@ jobs:
     
     steps:
       - name: Deploy to VPS
-        uses: appleboy/ssh-action@v1.0.3
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
@@ -36,8 +36,8 @@ jobs:
             # Pull latest Docker images
             docker compose pull
 
-            # Stop all services
-            docker compose down
+            # Stop all services (and containers of services since removed)
+            docker compose down --remove-orphans
             
             # Remove postgis service volume (with project prefix)
             PROJECT_NAME=$(basename $(pwd))

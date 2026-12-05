@@ -10,7 +10,7 @@ import (
 	"bike-map/entities"
 	"bike-map/interfaces"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // MVTHandler handles MVT-related HTTP requests
@@ -73,6 +73,10 @@ func (h *MVTHandler) handleMVTRequestWithPath(re *core.RequestEvent) error {
 		return nil
 	}
 
+	// Empty tiles too: past the source's max zoom MapLibre requests the same
+	// tile once per zoom level, and only the browser cache absorbs that.
+	re.Response.Header().Set("Cache-Control", "public, max-age=86400") // Cache for 24 hours
+
 	if len(data) == 0 {
 		re.Response.WriteHeader(http.StatusNoContent)
 		return nil
@@ -119,11 +123,8 @@ func (h *MVTHandler) setCORSHeaders(re *core.RequestEvent) {
 	re.Response.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 }
 
-// setMVTHeaders sets MVT-specific headers including cache control
+// setMVTHeaders sets MVT-specific headers
 func (h *MVTHandler) setMVTHeaders(re *core.RequestEvent) {
 	// Set standard MVT headers
 	re.Response.Header().Set("Content-Type", "application/vnd.mapbox-vector-tile")
-
-	// Set proper caching headers for tiles
-	re.Response.Header().Set("Cache-Control", "public, max-age=86400") // Cache for 24 hours
 }

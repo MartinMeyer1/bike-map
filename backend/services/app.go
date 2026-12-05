@@ -2,12 +2,13 @@ package services
 
 import (
 	"context"
+	"fmt"
 	"log"
 
 	"bike-map/apiHandlers"
 	"bike-map/config"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // AppService coordinates all application services with proper dependency injection
@@ -29,10 +30,11 @@ type AppService struct {
 	mbtilesBackup        *MVTBackupMBTiles    // MVTBackup
 
 	// Handlers
-	mvtHandler     *apiHandlers.MVTHandler
-	authHandler    *apiHandlers.AuthHandler
-	metaHandler    *apiHandlers.MetaHandler
-	mbtilesHandler *apiHandlers.MBTilesHandler
+	mvtHandler      *apiHandlers.MVTHandler
+	authHandler     *apiHandlers.AuthHandler
+	metaHandler     *apiHandlers.MetaHandler
+	mbtilesHandler  *apiHandlers.MBTilesHandler
+	frontendHandler *apiHandlers.FrontendHandler
 }
 
 // NewAppService creates a new application service with all dependencies properly wired
@@ -61,9 +63,9 @@ func (a *AppService) initializeServices() error {
 	var err error
 	a.postgisService, err = NewPostGISService(a.config)
 	if err != nil {
-		log.Printf("Failed to initialize PostGIS service: %v", err)
-		log.Printf("PostGIS sync and MVT endpoints will not be available")
-		return nil // Continue without PostGIS - PocketBase will still work
+		// Without PostGIS there are no tiles and the map is empty: fail so the
+		// process exits and Docker restarts it, rather than run on silently.
+		return fmt.Errorf("PostGIS is required to render tiles: %w", err)
 	}
 
 	// Initialize MVT service (MVTCache - memory cache)
@@ -113,6 +115,7 @@ func (a *AppService) initializeServices() error {
 	}
 	a.authHandler = apiHandlers.NewAuthHandler(a.authService)
 	a.metaHandler = apiHandlers.NewMetaHandler(a.app)
+	a.frontendHandler = apiHandlers.NewFrontendHandler(a.config.Server.FrontendDir)
 
 	return nil
 }
@@ -174,6 +177,8 @@ func (a *AppService) SetupRoutes(e *core.ServeEvent) {
 	if a.mbtilesHandler != nil {
 		a.mbtilesHandler.SetupRoutes(e)
 	}
+
+	a.frontendHandler.SetupRoutes(e)
 
 	// Add custom CORS handling
 	e.Router.GET("/*", func(re *core.RequestEvent) error {

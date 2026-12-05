@@ -1,0 +1,58 @@
+name: Vulnerabilities
+
+# Both scans fail only when a fix exists: nothing to do about the others but
+# wait. They also run every night, because a vulnerability is often published
+# after the code shipped: scheduled runs check the default branch (main, what
+# is deployed), and GitHub emails on failure.
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+jobs:
+  backend-vulnerabilities:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      # Only vulnerabilities our code actually reaches (a function in the
+      # trace). Covers the Go version from go.mod too.
+      - name: govulncheck (fixable vulnerabilities)
+        run: |
+          go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 -format json -test -tags=integration ./... > vulns.json
+          fixable=$(jq -r 'select(.finding.trace[0].function != null and (.finding.fixed_version // "") != "")
+            | "\(.finding.osv): \(.finding.trace[0].module)@\(.finding.trace[0].version), fixed in \(.finding.fixed_version)"' vulns.json | sort -u)
+          if [ -n "$fixable" ]; then
+            echo "$fixable"
+            exit 1
+          fi
+          echo "No fixable vulnerability reached by the code."
+
+  frontend-vulnerabilities:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # npm audit only reads package-lock.json: no install needed.
+      - name: npm audit (fixable vulnerabilities)
+        run: |
+          npm audit --json > audit.json || true
+          fixable=$(jq -r '.vulnerabilities[] | select(.fixAvailable != false)
+            | "\(.name) (\(.severity)): \([.via[] | if type == "object" then .url else . end] | join(", "))"' audit.json)
+          if [ -n "$fixable" ]; then
+            echo "$fixable"
+            exit 1
+          fi
+          echo "No fixable vulnerability."

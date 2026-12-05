@@ -1,6 +1,6 @@
 package interfaces
 
-import "github.com/pocketbase/pocketbase/core"
+import "ganigeorgiev.com/pocketbase/pocketbase/core"
 
 // Auth defines the interface for authentication operations
 type Auth interface {
