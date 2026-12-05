@@ -31,6 +31,9 @@ restates a Go default.
 5. `GET /api/tiles/{z}/{x}/{y}.mvt` serves from the cache. The frontend busts
    its own cache with a `?cache=` version after edits.
 
+The backend refuses to start if PostGIS is unreachable (Docker's restart
+policy retries it): running without it would serve an empty map.
+
 PostGIS is derived data: at startup `SyncAllTrails` rebuilds it from
 PocketBase, and every production deploy deletes the PostGIS volume and
 re-runs `init.sql`. So `init.sql` changes ship by just deploying.

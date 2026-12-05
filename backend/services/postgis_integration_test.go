@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"bike-map/config"
 	"bike-map/entities"
 	"bike-map/utils"
 
@@ -29,11 +30,16 @@ import (
 	"github.com/paulmach/orb/geo"
 	"github.com/paulmach/orb/maptile"
 	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tests"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 )
 
-var sharedPostGIS *MVTGeneratorPostgis
+var (
+	sharedPostGIS *MVTGeneratorPostgis
+	// How the app's own config reaches the shared container.
+	sharedPostGISConfig config.DatabaseConfig
+)
 
 // TestMain starts one PostGIS container, initialised with the production
 // init.sql, for the whole package; each test empties it via postGIS(t).
@@ -57,6 +63,16 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 	sharedPostGIS = &MVTGeneratorPostgis{db: db, minZoom: 6, maxZoom: 18}
+
+	host, _ := ctr.Host(ctx)
+	port, err := ctr.MappedPort(ctx, "5432/tcp")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "PostGIS port:", err)
+		os.Exit(1)
+	}
+	sharedPostGISConfig = config.DatabaseConfig{
+		Host: host, Port: int(port.Num()), Database: "bikemap", User: "bikemap", Password: "bikemap",
+	}
 
 	code := m.Run()
 
@@ -447,4 +463,31 @@ func TestRatingReachesTheTile(t *testing.T) {
 		}
 	}
 	t.Error("rated trail is missing from its tile")
+}
+
+// The backend is useless without PostGIS: no tiles, so an empty map. When
+// PostGIS is unreachable at startup, building the app must fail, so that the
+// process exits (and Docker restarts it) instead of serving on silently
+// without tiles. With PostGIS reachable, startup succeeds.
+func TestStartupFailsWithoutPostGIS(t *testing.T) {
+	app, err := tests.NewTestApp(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Cleanup()
+
+	cfg := &config.Config{Database: sharedPostGISConfig, MBTiles: config.MBTilesConfig{Path: t.TempDir()}}
+	cfg.Database.Port = 1 // nothing listens there
+
+	if service, err := NewAppService(cfg, app); err == nil {
+		service.Close()
+		t.Fatal("app started without PostGIS; want a startup error")
+	}
+
+	cfg.Database = sharedPostGISConfig
+	service, err := NewAppService(cfg, app)
+	if err != nil {
+		t.Fatalf("app failed to start with PostGIS reachable: %v", err)
+	}
+	service.Close()
 }

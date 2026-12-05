@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"fmt"
 	"log"
 
 	"bike-map/apiHandlers"
@@ -61,9 +62,9 @@ func (a *AppService) initializeServices() error {
 	var err error
 	a.postgisService, err = NewPostGISService(a.config)
 	if err != nil {
-		log.Printf("Failed to initialize PostGIS service: %v", err)
-		log.Printf("PostGIS sync and MVT endpoints will not be available")
-		return nil // Continue without PostGIS - PocketBase will still work
+		// Without PostGIS there are no tiles and the map is empty: fail so the
+		// process exits and Docker restarts it, rather than run on silently.
+		return fmt.Errorf("PostGIS is required to render tiles: %w", err)
 	}
 
 	// Initialize MVT service (MVTCache - memory cache)
