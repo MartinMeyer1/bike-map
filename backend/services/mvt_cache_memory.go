@@ -129,8 +129,12 @@ func (m *MVTMemoryStorage) InvalidateTiles(tiles []entities.TileCoordinates) err
 	for _, c := range tiles {
 		tileKey := fmt.Sprintf("%d-%d-%d", c.Z, c.X, c.Y)
 		if entry, exists := m.cache[tileKey]; exists {
-			entry.status = interfaces.TileInvalidated
-		}else{
+			// Replace rather than mutate: readers use entries after unlocking.
+			m.cache[tileKey] = &cacheEntry{
+				data:   entry.data,
+				status: interfaces.TileInvalidated,
+			}
+		} else {
 			m.cache[tileKey] = &cacheEntry{
 				data: []byte{},
 				status: interfaces.TileInvalidated,
