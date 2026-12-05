@@ -30,10 +30,11 @@ type AppService struct {
 	mbtilesBackup        *MVTBackupMBTiles    // MVTBackup
 
 	// Handlers
-	mvtHandler     *apiHandlers.MVTHandler
-	authHandler    *apiHandlers.AuthHandler
-	metaHandler    *apiHandlers.MetaHandler
-	mbtilesHandler *apiHandlers.MBTilesHandler
+	mvtHandler      *apiHandlers.MVTHandler
+	authHandler     *apiHandlers.AuthHandler
+	metaHandler     *apiHandlers.MetaHandler
+	mbtilesHandler  *apiHandlers.MBTilesHandler
+	frontendHandler *apiHandlers.FrontendHandler
 }
 
 // NewAppService creates a new application service with all dependencies properly wired
@@ -114,6 +115,7 @@ func (a *AppService) initializeServices() error {
 	}
 	a.authHandler = apiHandlers.NewAuthHandler(a.authService)
 	a.metaHandler = apiHandlers.NewMetaHandler(a.app)
+	a.frontendHandler = apiHandlers.NewFrontendHandler(a.config.Server.FrontendDir)
 
 	return nil
 }
@@ -175,6 +177,8 @@ func (a *AppService) SetupRoutes(e *core.ServeEvent) {
 	if a.mbtilesHandler != nil {
 		a.mbtilesHandler.SetupRoutes(e)
 	}
+
+	a.frontendHandler.SetupRoutes(e)
 
 	// Add custom CORS handling
 	e.Router.GET("/*", func(re *core.RequestEvent) error {

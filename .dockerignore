@@ -1,0 +1,6 @@
+.git
+**/node_modules
+**/.env
+frontend/dist
+backend/pb_data
+backend/data

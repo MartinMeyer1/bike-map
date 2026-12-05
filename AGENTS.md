@@ -14,7 +14,10 @@ restates a Go default.
   `generate_mvt_tile()`. All tile rendering is SQL.
 - `frontend/` — React + TypeScript + Vite, MapLibre GL. Reads trails **only
   from vector tiles**; there is no "list trails" API call.
-- `docker-compose.yml` — production (Traefik, PostGIS, backend, frontend).
+- `Dockerfile` — the one production image: builds the frontend and the
+  backend, which serves the frontend's `dist/` at `/`
+  (`apiHandlers/frontend.go`, SPA fallback; no nginx).
+- `docker-compose.yml` — production (Traefik, PostGIS, backend).
   BRouter is proxied to brouter.de behind `/api/auth/validate` (ForwardAuth:
   editors and admins only). `docker-compose.dev.yml` — PostGIS for local dev.
 
@@ -98,6 +101,8 @@ Where things are tested:
   — real PostGIS: tile index, where tiles draw a trail (decoded, < 2 m),
   property contract, deleted/moved trails leave no ghost, full chain from a
   PocketBase change to the served tile.
+- `backend/apiHandlers/frontend_test.go` — serving the built frontend: deep
+  links, asset caching, the API not swallowed by the SPA fallback.
 - `backend/utils/gpx_test.go` — GPX parsing, plus a fuzz test
   (`go test -fuzz=FuzzParseGPXFile ./utils/`).
 - `frontend/src/**/*.test.ts` — Vitest: GPX round trip, tile feature
