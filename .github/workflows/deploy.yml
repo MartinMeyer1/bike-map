@@ -36,8 +36,8 @@ jobs:
             # Pull latest Docker images
             docker compose pull
 
-            # Stop all services
-            docker compose down
+            # Stop all services (and containers of services since removed)
+            docker compose down --remove-orphans
             
             # Remove postgis service volume (with project prefix)
             PROJECT_NAME=$(basename $(pwd))

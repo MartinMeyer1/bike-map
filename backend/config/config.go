@@ -23,7 +23,8 @@ type MBTilesConfig struct {
 
 // ServerConfig holds server-related configuration
 type ServerConfig struct {
-	BaseURL string
+	BaseURL     string
+	FrontendDir string // built frontend (Vite's dist/) served at /
 }
 
 // DatabaseConfig holds database connection configuration
@@ -56,7 +57,8 @@ type AdminConfig struct {
 func Load() *Config {
 	return &Config{
 		Server: ServerConfig{
-			BaseURL: getEnv("BASE_URL", "http://localhost:8090"),
+			BaseURL:     getEnv("BASE_URL", "http://localhost:8090"),
+			FrontendDir: getEnv("FRONTEND_DIR", "./public"),
 		},
 		Database: DatabaseConfig{
 			Host:     getEnv("POSTGRES_HOST", "localhost"),
