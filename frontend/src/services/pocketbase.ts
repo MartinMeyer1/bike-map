@@ -145,7 +145,8 @@ export class PocketBaseService {
   static canEditTrail(trail: Trail | MVTTrail, user: User | null): boolean {
     if (!user) return false;
     if (user.role === "Admin") return true;
-    if (trail.ridden === false) return true;
+    // Unridden trails are proposals any editor may improve; viewers never edit.
+    if (trail.ridden === false && user.role === "Editor") return true;
     if (trail.owner === user.id) return true;
     return false;
   }

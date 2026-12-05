@@ -247,8 +247,8 @@ func TestTrailCreationRequiresEditorRole(t *testing.T) {
 	}
 }
 
-// Who may edit a trail: its owner and admins always; any signed-in user while
-// the trail is not yet marked as ridden; nobody else.
+// Who may edit a trail: its owner and admins always; any editor while the
+// trail is not yet marked as ridden; nobody else. Viewers never edit trails.
 func TestTrailEditRules(t *testing.T) {
 	rename := func(name, trailID, asUser string, status int) tests.ApiScenario {
 		return jsonRequest(name, http.MethodPatch, "/api/collections/trails/records/"+trailID,
@@ -260,8 +260,10 @@ func TestTrailEditRules(t *testing.T) {
 		rename("other editor cannot edit a ridden trail", riddenTrailID, otherEditorID, http.StatusNotFound),
 		rename("viewer cannot edit a ridden trail", riddenTrailID, viewerID, http.StatusNotFound),
 		rename("anonymous cannot edit an unridden trail", draftTrailID, "", http.StatusNotFound),
-		// Unridden trails are deliberately open to any signed-in user.
-		rename("viewer can edit an unridden trail", draftTrailID, viewerID, http.StatusOK),
+		// Unridden trails are proposals any editor may improve...
+		rename("other editor can edit an unridden trail", draftTrailID, otherEditorID, http.StatusOK),
+		// ...but not viewers.
+		rename("viewer cannot edit an unridden trail", draftTrailID, viewerID, http.StatusNotFound),
 	} {
 		s.Test(t)
 	}
@@ -277,6 +279,8 @@ func TestTrailDeleteRules(t *testing.T) {
 		remove("owner deletes own trail", riddenTrailID, editorID, http.StatusNoContent),
 		remove("other editor cannot delete a ridden trail", riddenTrailID, otherEditorID, http.StatusNotFound),
 		remove("anonymous cannot delete", riddenTrailID, "", http.StatusNotFound),
+		remove("viewer cannot delete an unridden trail", draftTrailID, viewerID, http.StatusNotFound),
+		remove("other editor can delete an unridden trail", draftTrailID, otherEditorID, http.StatusNoContent),
 	} {
 		s.Test(t)
 	}
@@ -343,9 +347,9 @@ func TestNobodyActsInSomeoneElsesName(t *testing.T) {
 			ExpectedStatus:  http.StatusBadRequest,
 			ExpectedContent: []string{""},
 		}, editorID),
-		// Editing an unridden trail is open to everyone, simply claiming it is not.
-		jsonRequest("viewer cannot claim an unridden trail without confirming it", http.MethodPatch,
-			"/api/collections/trails/records/"+draftTrailID, `{"owner":"`+viewerID+`"}`, viewerID, http.StatusNotFound),
+		// Editing an unridden trail is open to any editor, simply claiming it is not.
+		jsonRequest("editor cannot claim an unridden trail without confirming it", http.MethodPatch,
+			"/api/collections/trails/records/"+draftTrailID, `{"owner":"`+otherEditorID+`"}`, otherEditorID, http.StatusNotFound),
 		jsonRequest("owner cannot hand a trail to someone else", http.MethodPatch,
 			"/api/collections/trails/records/"+riddenTrailID, `{"owner":"`+otherEditorID+`"}`, editorID, http.StatusNotFound),
 		jsonRequest("admin can transfer a trail", http.MethodPatch,
@@ -369,10 +373,10 @@ func TestNobodyActsInSomeoneElsesName(t *testing.T) {
 	}
 }
 
-// An unridden trail is a proposal: anyone signed in may upload one without
-// having ridden it, and anyone signed in may edit it. Whoever confirms it
+// An unridden trail is a proposal any editor may edit. Whoever confirms it
 // (ticks "ridden") vouches for its details and becomes its owner, which from
-// then on locks it to them and to admins.
+// then on locks it to them and to admins. Viewers can neither edit nor
+// confirm.
 func TestConfirmingATrailTransfersOwnership(t *testing.T) {
 	confirm := jsonRequest("confirming someone else's unridden trail makes you its owner", http.MethodPatch,
 		"/api/collections/trails/records/"+draftTrailID, `{"ridden":true}`, otherEditorID, http.StatusOK)
@@ -408,7 +412,10 @@ func TestConfirmingATrailTransfersOwnership(t *testing.T) {
 		previousOwner.Headers["Authorization"] = authHeader(t, app, editorID)["Authorization"]
 	}
 
-	for _, s := range []tests.ApiScenario{confirm, editOnly, ownConfirm, reconfirm, previousOwner} {
+	viewerConfirm := jsonRequest("viewer cannot confirm an unridden trail", http.MethodPatch,
+		"/api/collections/trails/records/"+draftTrailID, `{"ridden":true}`, viewerID, http.StatusNotFound)
+
+	for _, s := range []tests.ApiScenario{confirm, editOnly, ownConfirm, reconfirm, previousOwner, viewerConfirm} {
 		s.Test(t)
 	}
 }
