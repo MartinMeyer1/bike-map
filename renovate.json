@@ -1,0 +1,151 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "docker:pinDigests",
+    "helpers:pinGitHubActionDigests",
+    ":automergeStableNonMajor"
+  ],
+  "baseBranchPatterns": [
+    "develop"
+  ],
+  "timezone": "Europe/Zurich",
+  "schedule": [
+    "before 6am on monday"
+  ],
+  "minimumReleaseAge": "3 days",
+  "postUpdateOptions": [
+    "gomodTidy"
+  ],
+  "lockFileMaintenance": {
+    "enabled": true,
+    "automerge": true,
+    "schedule": [
+      "before 6am on monday"
+    ]
+  },
+  "packageRules": [
+    {
+      "description": "Digest updates of pinned images and actions carry no API change",
+      "matchUpdateTypes": [
+        "digest",
+        "pinDigest",
+        "pin"
+      ],
+      "automerge": true
+    },
+    {
+      "description": "PocketBase server and JS SDK move together, never automerged: minor versions break the API",
+      "matchPackageNames": [
+        "ganigeorgiev.com/pocketbase/pocketbase",
+        "pocketbase"
+      ],
+      "groupName": "PocketBase",
+      "automerge": false,
+      "prBodyNotes": [
+        "⚠️ Read the PocketBase CHANGELOG for every version in between (look for ⚠️ breaking changes) before merging. See AGENTS.md, Updating dependencies."
+      ]
+    },
+    {
+      "description": "SQLite must stay at the version PocketBase requires; go mod tidy raises it with PocketBase",
+      "matchPackageNames": [
+        "modernc.org/sqlite",
+        "modernc.org/libc"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "typescript-eslint does not support TypeScript 7 yet: remove once its peer range allows it",
+      "matchPackageNames": [
+        "typescript"
+      ],
+      "allowedVersions": "<7"
+    },
+    {
+      "description": "Our own image, built and tagged by CI",
+      "matchPackageNames": [
+        "ghcr.io/martinmeyer1/bike-map-backend"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Bump the go directive (Renovate leaves it alone by default): stdlib security fixes come with it",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchDepNames": [
+        "go"
+      ],
+      "matchDepTypes": [
+        "golang"
+      ],
+      "rangeStrategy": "bump"
+    },
+    {
+      "description": "Go version in go.mod and the golang build image together",
+      "matchDepNames": [
+        "go",
+        "golang"
+      ],
+      "groupName": "Go"
+    },
+    {
+      "description": "Node in the images and in CI together",
+      "matchDepNames": [
+        "node"
+      ],
+      "groupName": "Node.js"
+    },
+    {
+      "description": "Tag is <PostgreSQL major>-<PostGIS major.minor>-alpine; a PostgreSQL major is a major update",
+      "matchDepNames": [
+        "postgis/postgis"
+      ],
+      "versioning": "regex:^(?<major>\\d+)-(?<minor>\\d+)\\.(?<patch>\\d+)(?<compatibility>-alpine)$"
+    },
+    {
+      "matchManagers": [
+        "npm"
+      ],
+      "matchDepTypes": [
+        "devDependencies"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "npm dev tooling"
+    },
+    {
+      "matchManagers": [
+        "github-actions"
+      ],
+      "groupName": "GitHub Actions"
+    }
+  ],
+  "customManagers": [
+    {
+      "description": "PostGIS image of the integration tests",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^backend/services/postgis_integration_test\\.go$/"
+      ],
+      "matchStrings": [
+        "\"(?<depName>postgis/postgis):(?<currentValue>[^@\"]+)@(?<currentDigest>sha256:[a-f0-9]+)\""
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "description": "govulncheck run from the vulnerability workflow",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/.+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "golang\\.org/x/vuln/cmd/govulncheck@(?<currentValue>v[0-9.]+)"
+      ],
+      "depNameTemplate": "golang.org/x/vuln",
+      "datasourceTemplate": "go"
+    }
+  ]
+}
