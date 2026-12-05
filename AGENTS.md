@@ -90,6 +90,9 @@ migration.
   `docker buildx imagetools inspect <image:tag>`), in the `Dockerfile`s, both
   compose files and `postgis_integration_test.go`. Never `latest` or a bare
   major. The exception is our own `bike-map-backend:main`, which CI builds.
+- **npm**: `npm update` only moves the lockfile and leaves the
+  `package.json` ranges behind; bump with `npm install <pkg>@<version>` so
+  the ranges say what is actually installed.
 - **TypeScript**: stays on 6.x until `typescript-eslint` accepts 7
   (`npm view typescript-eslint peerDependencies`).
 
