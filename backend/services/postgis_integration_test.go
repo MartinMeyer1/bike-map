@@ -45,7 +45,7 @@ var (
 // init.sql, for the whole package; each test empties it via postGIS(t).
 func TestMain(m *testing.M) {
 	ctx := context.Background()
-	ctr, err := postgres.Run(ctx, "postgis/postgis:19-3.7-alpine",
+	ctr, err := postgres.Run(ctx, "postgis/postgis:19-3.7-alpine@sha256:db5eb6a1798c1779ef8365329f9ac5ee5cb22bc619dfccb0e9bebd2f7a94294d",
 		postgres.WithInitScripts(filepath.Join("..", "..", "mvt-server", "initdb", "init.sql")),
 		postgres.WithDatabase("bikemap"),
 		postgres.WithUsername("bikemap"),

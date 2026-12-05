@@ -85,6 +85,11 @@ migration.
   `go.mod` requires**, never just "latest"; a mismatched sqlite/libc pair
   can build and still break at runtime. Same for `modernc.org/libc`.
 - Bumping Go's `go` directive means bumping `golang:` in the `Dockerfile`.
+- **Docker images** are pinned to an exact tag plus the multi-arch index
+  digest (`image:tag@sha256:…`, digest from
+  `docker buildx imagetools inspect <image:tag>`), in the `Dockerfile`s, both
+  compose files and `postgis_integration_test.go`. Never `latest` or a bare
+  major. The exception is our own `bike-map-backend:main`, which CI builds.
 - **TypeScript**: stays on 6.x until `typescript-eslint` accepts 7
   (`npm view typescript-eslint peerDependencies`).
 
