@@ -8,7 +8,7 @@ import (
 	"bike-map/apiHandlers"
 	"bike-map/config"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // AppService coordinates all application services with proper dependency injection

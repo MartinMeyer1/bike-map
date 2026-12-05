@@ -3,7 +3,7 @@ package interfaces
 import (
 	"context"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // SyncTrails interface for PostGIS synchronization operations

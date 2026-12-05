@@ -8,7 +8,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // MetaHandler handles requests for trail sharing with Open Graph meta tags

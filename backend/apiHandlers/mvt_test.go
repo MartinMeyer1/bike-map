@@ -8,8 +8,8 @@ import (
 	"bike-map/entities"
 	"bike-map/interfaces"
 
-	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tests"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/tests"
 )
 
 // oneTrailTiles holds a single non-empty tile; every other tile is empty.

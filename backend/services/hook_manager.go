@@ -11,8 +11,8 @@ import (
 	"bike-map/entities"
 	"bike-map/utils"
 
-	"github.com/pocketbase/pocketbase/apis"
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/apis"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // HookManagerService manages all PocketBase event hooks with proper decoupling

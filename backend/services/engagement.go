@@ -7,7 +7,7 @@ import (
 	"bike-map/entities"
 	"bike-map/interfaces"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // EngagementService handles all engagement-related operations (ratings, comments)

@@ -6,7 +6,7 @@ import (
 
 	"bike-map/config"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // CollectionService handles PocketBase collection setup and configuration
