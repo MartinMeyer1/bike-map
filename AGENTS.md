@@ -16,7 +16,10 @@ restates a Go default.
   from vector tiles**; there is no "list trails" API call.
 - `Dockerfile` — the one production image: builds the frontend and the
   backend, which serves the frontend's `dist/` at `/`
-  (`apiHandlers/frontend.go`, SPA fallback; no nginx).
+  (`apiHandlers/frontend.go`, SPA fallback; no nginx). The runtime stage is
+  `FROM scratch`: static binary, `public/`, CA certificates and `/tmp`, no
+  shell (for one, run `busybox sh` with `--pid`, `--network` and
+  `--volumes-from` set to the container; see the Dockerfile).
 - `docker-compose.yml` — production (Traefik, PostGIS, backend).
   BRouter is proxied to brouter.de behind `/api/auth/validate` (ForwardAuth:
   editors and admins only). `docker-compose.dev.yml` — PostGIS for local dev.
@@ -69,6 +72,11 @@ migration.
 - A trail's tile properties are the frontend contract (`MVTTrailProperties`
   in `frontend/src/types`); renaming a column in `init.sql` breaks the map.
 - Several files are not gofmt-clean; don't reformat unrelated code.
+- The `scratch` image needs the CA certificates and `/tmp` the Dockerfile
+  copies in: without them the Google login fails (`x509: certificate signed
+  by unknown authority`) and requests over 16 MB fail (PocketBase buffers
+  them to `/tmp`). No test covers either; check by hand if the Dockerfile
+  changes.
 
 ## Updating dependencies
 
