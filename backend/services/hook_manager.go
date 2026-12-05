@@ -112,11 +112,24 @@ func (h *HookManagerService) setupTrailHooks(app core.App) {
 		return e.Next()
 	})
 
-	// Trail update request validation: a replacement GPX must be usable too
+	// Trail update request: validate a replacement GPX, and hand the trail to
+	// whoever confirms it. An unridden trail is a proposal anyone signed in may
+	// edit; the user who marks it ridden vouches for it and becomes its owner.
 	app.OnRecordUpdateRequest().BindFunc(func(e *core.RecordRequestEvent) error {
 		if e.Collection.Name == "trails" {
 			if err := validateUploadedGPX(e.Record); err != nil {
 				return err
+			}
+
+			confirmed := !e.Record.Original().GetBool("ridden") && e.Record.GetBool("ridden")
+			if confirmed && !e.HasSuperuserAuth() {
+				reqInfo, err := e.RequestInfo()
+				if err != nil {
+					return err
+				}
+				if reqInfo.Auth != nil {
+					e.Record.Set("owner", reqInfo.Auth.Id)
+				}
 			}
 		}
 		return e.Next()

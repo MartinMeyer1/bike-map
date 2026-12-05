@@ -50,8 +50,9 @@ func rule(r string) *string { return &r }
 
 // trailsRules: anyone may read. Editors and admins may upload, in their own
 // name only. The owner and admins may edit and delete, and so may any
-// signed-in user while the trail is not yet ridden. Only admins may change
-// the owner.
+// signed-in user while the trail is not yet ridden (a proposal to confirm).
+// Only admins may set the owner explicitly; otherwise ownership moves when a
+// user confirms the trail, which the update hook in hook_manager.go handles.
 func trailsRules() collectionRules {
 	editOrDelete := `@request.auth.id = owner || @request.auth.role = "Admin" || (@request.auth.id != "" && ridden = false)`
 	return collectionRules{

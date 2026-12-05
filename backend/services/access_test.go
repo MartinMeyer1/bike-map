@@ -327,7 +327,9 @@ func TestRatingRules(t *testing.T) {
 }
 
 // Nobody may create or reassign a trail, rating or comment under another
-// user's name. Ownership of a trail may only be transferred by an admin.
+// user's name. A trail's owner is never set from the request body except by an
+// admin; the only other way ownership changes is by confirming the trail (see
+// TestConfirmingATrailTransfersOwnership).
 func TestNobodyActsInSomeoneElsesName(t *testing.T) {
 	trailForSomeoneElse, headers := trailUpload(otherEditorID, testGPX)
 
@@ -341,8 +343,8 @@ func TestNobodyActsInSomeoneElsesName(t *testing.T) {
 			ExpectedStatus:  http.StatusBadRequest,
 			ExpectedContent: []string{""},
 		}, editorID),
-		// Editing an unridden trail is open to everyone, taking it over is not.
-		jsonRequest("viewer cannot take over an unridden trail", http.MethodPatch,
+		// Editing an unridden trail is open to everyone, simply claiming it is not.
+		jsonRequest("viewer cannot claim an unridden trail without confirming it", http.MethodPatch,
 			"/api/collections/trails/records/"+draftTrailID, `{"owner":"`+viewerID+`"}`, viewerID, http.StatusNotFound),
 		jsonRequest("owner cannot hand a trail to someone else", http.MethodPatch,
 			"/api/collections/trails/records/"+riddenTrailID, `{"owner":"`+otherEditorID+`"}`, editorID, http.StatusNotFound),
@@ -363,6 +365,50 @@ func TestNobodyActsInSomeoneElsesName(t *testing.T) {
 		jsonRequest("user can still edit their own comment", http.MethodPatch,
 			"/api/collections/trail_comments/records/"+viewerCommentID, `{"comment":"edited"}`, viewerID, http.StatusOK),
 	} {
+		s.Test(t)
+	}
+}
+
+// An unridden trail is a proposal: anyone signed in may upload one without
+// having ridden it, and anyone signed in may edit it. Whoever confirms it
+// (ticks "ridden") vouches for its details and becomes its owner, which from
+// then on locks it to them and to admins.
+func TestConfirmingATrailTransfersOwnership(t *testing.T) {
+	confirm := jsonRequest("confirming someone else's unridden trail makes you its owner", http.MethodPatch,
+		"/api/collections/trails/records/"+draftTrailID, `{"ridden":true}`, otherEditorID, http.StatusOK)
+	confirm.ExpectedContent = []string{`"owner":"` + otherEditorID + `"`, `"ridden":true`}
+
+	editOnly := jsonRequest("editing an unridden trail without confirming it keeps its owner", http.MethodPatch,
+		"/api/collections/trails/records/"+draftTrailID, `{"name":"better name"}`, otherEditorID, http.StatusOK)
+	editOnly.ExpectedContent = []string{`"owner":"` + editorID + `"`, `"ridden":false`}
+
+	ownConfirm := jsonRequest("confirming your own trail keeps you as owner", http.MethodPatch,
+		"/api/collections/trails/records/"+draftTrailID, `{"ridden":true}`, editorID, http.StatusOK)
+	ownConfirm.ExpectedContent = []string{`"owner":"` + editorID + `"`}
+
+	reconfirm := jsonRequest("saving an already ridden trail does not transfer it", http.MethodPatch,
+		"/api/collections/trails/records/"+riddenTrailID, `{"ridden":true}`, adminID, http.StatusOK)
+	reconfirm.ExpectedContent = []string{`"owner":"` + editorID + `"`}
+
+	// After the confirmation the trail is ridden and belongs to the confirmer,
+	// so its previous owner may no longer edit it.
+	previousOwner := jsonRequest("the previous owner loses the trail once someone confirms it", http.MethodPatch,
+		"/api/collections/trails/records/"+draftTrailID, `{"name":"mine again"}`, editorID, http.StatusNotFound)
+	previousOwner.BeforeTestFunc = func(t testing.TB, app *tests.TestApp, e *core.ServeEvent) {
+		trail, err := app.FindRecordById("trails", draftTrailID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Same effect as the confirm scenario above, without going through HTTP.
+		trail.Set("ridden", true)
+		trail.Set("owner", otherEditorID)
+		if err := app.Save(trail); err != nil {
+			t.Fatal(err)
+		}
+		previousOwner.Headers["Authorization"] = authHeader(t, app, editorID)["Authorization"]
+	}
+
+	for _, s := range []tests.ApiScenario{confirm, editOnly, ownConfirm, reconfirm, previousOwner} {
 		s.Test(t)
 	}
 }
