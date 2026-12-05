@@ -72,6 +72,20 @@ migration.
 
 ## Updating dependencies
 
+Renovate (`renovate.json`, GitHub app) does it: PRs against `develop` on
+Monday mornings, only for releases at least 3 days old. Minor/patch updates
+of stable (≥ 1.0) packages, digests and the weekly npm lockfile refresh
+automerge once CI is green; majors and 0.x packages wait for a human.
+Vulnerability fixes skip the schedule. The rules below are encoded there
+(PocketBase grouped and never automerged, SQLite disabled, TypeScript < 7,
+go directive bumped with the golang image); keep the two in sync. Check a
+config change with `npx --package renovate renovate-config-validator`.
+
+A vulnerability in what is deployed shows up in the nightly scan of `main`
+(`vulnerabilities.yml`). The fix lands on `develop` first (Renovate);
+release `develop` to `main`, or cherry-pick the Renovate commit onto `main`
+if `develop` holds unreleased work.
+
 - **PocketBase**: read its changelog before every bump (it ships in the
   module: `$(go env GOMODCACHE)/ganigeorgiev.com/pocketbase/pocketbase@vX/CHANGELOG.md`).
   It is pre-1.0 and minor versions regularly break the Go API (look for ⚠️).
@@ -113,8 +127,10 @@ cd frontend && npm test && npm run lint && npx tsc --noEmit
 ```
 
 CI (`.github/workflows/test.yml`) runs all of the above on pushes and PRs to
-`main` and `develop`, plus vulnerability scans (`govulncheck`, `npm audit`) that fail only when a
-fix exists (and, for Go, the code reaches the vulnerable function).
+`main` and `develop`. `.github/workflows/vulnerabilities.yml` scans
+dependencies (`govulncheck`, `npm audit`) on the same events and every night
+on `main`; it fails only when a fix exists (and, for Go, the code reaches the
+vulnerable function).
 
 Where things are tested:
 

@@ -13,8 +13,8 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
@@ -28,38 +28,13 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
       - name: PostGIS integration tests (testcontainers)
         run: go test -race -tags=integration ./services/
-
-  backend-vulnerabilities:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: backend/go.mod
-          cache-dependency-path: backend/go.sum
-      # Fails only on vulnerabilities our code actually reaches (a function in
-      # the trace) and that a released version fixes: nothing to do about the
-      # others but wait. Covers the Go version from go.mod too.
-      - name: govulncheck (fixable vulnerabilities)
-        run: |
-          go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 -format json -test -tags=integration ./... > vulns.json
-          fixable=$(jq -r 'select(.finding.trace[0].function != null and (.finding.fixed_version // "") != "")
-            | "\(.finding.osv): \(.finding.trace[0].module)@\(.finding.trace[0].version), fixed in \(.finding.fixed_version)"' vulns.json | sort -u)
-          if [ -n "$fixable" ]; then
-            echo "$fixable"
-            exit 1
-          fi
-          echo "No fixable vulnerability reached by the code."
 
   frontend:
     runs-on: ubuntu-latest
@@ -67,24 +42,13 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      # Like govulncheck above: fail only when npm knows a fix.
-      - name: npm audit (fixable vulnerabilities)
-        run: |
-          npm audit --json > audit.json || true
-          fixable=$(jq -r '.vulnerabilities[] | select(.fixAvailable != false)
-            | "\(.name) (\(.severity)): \([.via[] | if type == "object" then .url else . end] | join(", "))"' audit.json)
-          if [ -n "$fixable" ]; then
-            echo "$fixable"
-            exit 1
-          fi
-          echo "No fixable vulnerability."
       - run: npm run lint
       - run: npx tsc --noEmit
       - run: npm test
