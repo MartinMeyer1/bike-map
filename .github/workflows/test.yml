@@ -36,6 +36,31 @@ jobs:
       - name: PostGIS integration tests (testcontainers)
         run: go test -race -tags=integration ./services/
 
+  backend-vulnerabilities:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      # Fails only on vulnerabilities our code actually reaches (a function in
+      # the trace) and that a released version fixes: nothing to do about the
+      # others but wait. Covers the Go version from go.mod too.
+      - name: govulncheck (fixable vulnerabilities)
+        run: |
+          go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 -format json -test -tags=integration ./... > vulns.json
+          fixable=$(jq -r 'select(.finding.trace[0].function != null and (.finding.fixed_version // "") != "")
+            | "\(.finding.osv): \(.finding.trace[0].module)@\(.finding.trace[0].version), fixed in \(.finding.fixed_version)"' vulns.json | sort -u)
+          if [ -n "$fixable" ]; then
+            echo "$fixable"
+            exit 1
+          fi
+          echo "No fixable vulnerability reached by the code."
+
   frontend:
     runs-on: ubuntu-latest
     defaults:

@@ -103,7 +103,8 @@ cd frontend && npm test && npm run lint && npx tsc --noEmit
 ```
 
 CI (`.github/workflows/test.yml`) runs all of the above on pushes and PRs to
-`main` and `develop`.
+`main` and `develop`, plus a vulnerability scan (`govulncheck`) that fails
+only on vulnerabilities the code reaches and a released version fixes.
 
 Where things are tested:
 
