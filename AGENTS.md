@@ -226,6 +226,10 @@ Where things are tested:
   contours with no network: picker, extract, OPFS, offline style. The
   backend extracts from `e2e/upstream.mjs`, which serves small real
   archives (`OFFLINE_OSM_URL`, `OFFLINE_DEM_URL`), never the planet ones.
+- `frontend/e2e/offline-trails.e2e.ts` — a trail added after the download
+  reaches the phone at its next launch online and draws offline; a launch
+  with nothing changed gets a 304. Slow (~1.5 min): it waits for the server
+  to rebuild its trail archive (30 s after changes settle), twice.
 - `frontend/src/offline/size.test.ts` — the area picker counts tiles as the
   server does.
 

@@ -28,15 +28,20 @@ export const test = base.extend({
   },
 });
 
-/**
- * Signs the page in as a new rider. Riders sign in with Google only, so the
- * tests' superuser opens password sign-in on this throwaway database.
- */
-export async function signIn(page: Page, request: APIRequestContext): Promise<void> {
+async function superuser(request: APIRequestContext): Promise<Record<string, string>> {
   const admin = await request.post(`${API}/api/collections/_superusers/auth-with-password`, {
     data: { identity: 'admin@e2e.test', password: 'e2e-admin-password' },
   });
-  const headers = { Authorization: (await admin.json()).token };
+  return { Authorization: (await admin.json()).token };
+}
+
+/**
+ * Signs the page in as a new rider and returns the rider's id. Riders sign in
+ * with Google only, so the tests' superuser opens password sign-in on this
+ * throwaway database.
+ */
+export async function signIn(page: Page, request: APIRequestContext): Promise<string> {
+  const headers = await superuser(request);
   expect(
     (
       await request.patch(`${API}/api/collections/users`, {
@@ -65,6 +70,49 @@ export async function signIn(page: Page, request: APIRequestContext): Promise<vo
   await page.addInitScript((value) => {
     localStorage.setItem('pocketbase_auth', value);
   }, JSON.stringify({ token: auth.token, record: auth.record }));
+  return auth.record.id;
+}
+
+/** A Node Buffer, which Playwright wants for files (no Node types here). */
+function nodeBuffer(text: string) {
+  return (globalThis as unknown as { Buffer: { from(text: string): never } }).Buffer.from(text);
+}
+
+/** Uploads a trail across the test archives' area, owned by `owner`. */
+export async function createTrail(request: APIRequestContext, name: string, owner: string): Promise<void> {
+  const gpx = `<?xml version="1.0"?>
+<gpx version="1.1" creator="e2e" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk><name>${name}</name><trkseg>
+    <trkpt lat="46.102" lon="7.302"/><trkpt lat="46.104" lon="7.306"/><trkpt lat="46.106" lon="7.310"/>
+  </trkseg></trk>
+</gpx>`;
+  const response = await request.post(`${API}/api/collections/trails/records`, {
+    headers: await superuser(request),
+    multipart: {
+      name,
+      level: 'S1',
+      owner,
+      ridden: 'true',
+      file: { name: 'trail.gpx', mimeType: 'application/gpx+xml', buffer: nodeBuffer(gpx) },
+    },
+  });
+  expect(response.ok(), await response.text()).toBe(true);
+}
+
+/** The ETag of the server's trail archive, once it is built. */
+export async function trailArchiveETag(request: APIRequestContext): Promise<string> {
+  let etag = '';
+  await expect
+    .poll(
+      async () => {
+        const response = await request.head(`${API}/api/offline/trails.pmtiles`);
+        etag = response.headers()['etag'] ?? '';
+        return response.status();
+      },
+      { message: 'the trail archive is built', intervals: [2_000], timeout: 60_000 },
+    )
+    .toBe(200);
+  return etag;
 }
 
 declare global {
