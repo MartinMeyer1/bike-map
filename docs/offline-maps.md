@@ -79,7 +79,7 @@ choose, and a cheap freshness check.
 ## Client
 
 - **Opens offline.** A service worker (`src/sw.ts`) keeps the app shell,
-  glyphs and sprites (`public/basemaps-assets`), cache first; the build
+  cache first; the build
   writes the file list and a content version into it (`precache` in
   `vite.config.ts`). A deploy installs a new worker; the app updates at the
   next launch.
@@ -95,14 +95,21 @@ choose, and a cheap freshness check.
   over the OPFS file), not through the service worker: MapLibre fetches
   tiles from its own workers, and whether a service worker sees those
   requests differs between browsers.
+- **Fonts and sprites** come from Protomaps
+  (`protomaps.github.io/basemaps-assets`, its documented URL, CORS open),
+  not this repository: nothing to keep up to date. They are stored with an
+  area (Latin ranges, `offline/assets.ts`) in a cache the service worker
+  answers from, and any other range the map asks for online is kept too.
+  Their URL carries the sprite version (`v4`) of `@protomaps/basemaps`.
 - **Style** (`offline/offlineStyle.ts`): Protomaps layers, hillshade, and
   contours traced by `maplibre-contour` from the terrain archive, on the
   page's thread (its worker cannot reach the protocol), `sparse` so tiles at
   the edge of the area still get contours. Attribution "Protomaps ©
   OpenStreetMap, © Mapterhorn".
 - **Area.** The view is the area; the picker counts tiles as the server
-  does and refuses what it would refuse (`offline/size.ts`). Base map, then
-  terrain (one extract per rider at a time), then the trails.
+  does and refuses what it would refuse (`offline/size.ts`). Fonts and
+  sprites, base map, then terrain (one extract per rider at a time), then
+  the trails.
 - **Trails.** The world file; at launch with network it is revalidated
   (304 when unchanged), else re-downloaded whole.
 - **Installable**: a web app manifest and a touch icon. Safari on iOS

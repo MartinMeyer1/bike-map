@@ -1,4 +1,5 @@
 import { API_BASE_URL } from '../utils/apiBaseUrl';
+import { removeAssets, storeAssets } from './assets';
 import { download, refusal, type Progress } from './download';
 import { newName, removeUnreferenced } from './files';
 import { setOffline } from './store';
@@ -7,8 +8,9 @@ import { setOffline } from './store';
 export type AreaPart = 'osm' | 'dem';
 
 /**
- * Downloads the base map and the terrain of `bbox` (extracted by the server,
- * docs/offline-maps.md) and makes them the stored area, replacing any other.
+ * Downloads the fonts and sprites, then the base map and the terrain of
+ * `bbox` (extracted by the server, docs/offline-maps.md) and makes them the
+ * stored area, replacing any other.
  * One after the other: the server allows one extract per rider at a time.
  */
 export async function downloadArea(
@@ -20,6 +22,7 @@ export async function downloadArea(
   const files = { osm: newName('osm'), dem: newName('dem') };
   let bytes = 0;
   try {
+    await storeAssets();
     for (const part of ['osm', 'dem'] as const) {
       onProgress(part, 0, 0);
       const result = await download(
@@ -46,4 +49,5 @@ export async function downloadArea(
 export async function removeArea(): Promise<void> {
   setOffline({ area: null, mode: false });
   await removeUnreferenced(['osm', 'dem']);
+  await removeAssets();
 }

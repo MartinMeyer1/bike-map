@@ -226,8 +226,9 @@ Where things are tested:
   conversion, geo helpers, `canEditTrail`.
 - `frontend/e2e/offline-boot.e2e.ts` — the app opens with no network once
   visited (service worker `src/sw.ts`; the build lists its files in it).
-- `frontend/e2e/offline-area.e2e.ts` — a downloaded area draws base map and
-  contours with no network: picker, extract, OPFS, offline style. The
+- `frontend/e2e/offline-area.e2e.ts` — a downloaded area draws base map,
+  contours and its fonts and sprites (from Protomaps, stored with the area)
+  with no network, opened later offline: picker, extract, OPFS, style. The
   backend extracts from `e2e/upstream.mjs`, which serves small real
   archives (`OFFLINE_OSM_URL`, `OFFLINE_DEM_URL`), never the planet ones.
 - `frontend/e2e/offline-trails.e2e.ts` — a trail added after the download

@@ -19,6 +19,10 @@ const { version, files } = __PRECACHE__;
 const CACHE = `app-${version}`;
 const SHELL = '/';
 const precached = new Set(files);
+// Fonts and sprites of the offline map (src/offline/assets.ts): stored with
+// an area, and kept whenever the map asks for one online.
+const ASSETS = 'https://protomaps.github.io/basemaps-assets/';
+const ASSETS_CACHE = 'basemaps-assets';
 
 sw.addEventListener('install', (event) => {
   event.waitUntil(
@@ -45,6 +49,10 @@ sw.addEventListener('activate', (event) => {
 sw.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
+  if (request.method === 'GET' && request.url.startsWith(ASSETS)) {
+    event.respondWith(fromAssets(request));
+    return;
+  }
   if (request.method !== 'GET' || url.origin !== sw.location.origin) {
     return;
   }
@@ -64,3 +72,16 @@ sw.addEventListener('fetch', (event) => {
     caches.match(path, { cacheName: CACHE }).then((cached) => cached ?? fetch(request)),
   );
 });
+
+async function fromAssets(request: Request): Promise<Response> {
+  const cache = await caches.open(ASSETS_CACHE);
+  const cached = await cache.match(request);
+  if (cached) {
+    return cached;
+  }
+  const response = await fetch(request);
+  if (response.ok) {
+    await cache.put(request, response.clone());
+  }
+  return response;
+}

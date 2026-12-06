@@ -1,6 +1,7 @@
 import { addProtocol, type LayerSpecification, type StyleSpecification } from 'maplibre-gl';
 import { layers, namedFlavor } from '@protomaps/basemaps';
 import mlcontour from 'maplibre-contour';
+import { ASSETS } from './assets';
 import type { StoredArea } from './store';
 import { readTile, tileUrl } from './tiles';
 
@@ -11,8 +12,6 @@ import { readTile, tileUrl } from './tiles';
  * for the ride, and shading alone does not say how steep the next climb is.
  */
 
-/** Served by us (public/basemaps-assets); absolute, MapLibre requires it. */
-const ASSETS = `${location.origin}/basemaps-assets`;
 
 const OSM_MAX_ZOOM = 15; // Protomaps
 const DEM_MAX_ZOOM = 12; // Mapterhorn

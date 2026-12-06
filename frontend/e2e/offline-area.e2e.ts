@@ -2,8 +2,10 @@ import { expect } from '@playwright/test';
 import { mapReady, signIn, test, waitUntilInstalled } from './app';
 
 // Guarantees the whole offline chain: a rider frames an area, downloads it,
-// and with no network the map still draws its streets and its terrain (the
-// contour lines are traced from the terrain archive) from the phone alone.
+// and with no network the map still draws its streets, its terrain (the
+// contour lines are traced from the terrain archive) and its labels (the
+// fonts were stored with the area) from the phone alone, opening on it by
+// itself.
 test('a downloaded area draws with no network', async ({ page, context, request }) => {
   await signIn(page, request);
   await page.goto('/');
@@ -16,9 +18,21 @@ test('a downloaded area draws with no network', async ({ page, context, request 
   await page.getByRole('button', { name: 'OFFLINE MAPS' }).click();
   await page.getByRole('button', { name: 'CHOOSE AREA' }).click();
   await page.getByRole('button', { name: 'USE THIS VIEW' }).click();
-  const offlineMode = page.getByLabel('Use the stored map');
-  await expect(offlineMode).toBeEnabled({ timeout: 30_000 });
-  await offlineMode.check();
+  await expect(page.getByLabel('Use the stored map')).toBeEnabled({ timeout: 30_000 });
+
+  // Opened later with no network: the app switches to the stored map itself.
+  // Its style was never drawn online, so nothing of it is in the HTTP cache.
+
+  // Fonts and sprites: MapLibre still draws a label it has no font for, as
+  // nothing, so their requests are what tells.
+  const assets = { loaded: 0, failed: [] as string[] };
+  const isAsset = (url: string) => url.includes('/basemaps-assets/');
+  page.on('requestfinished', (request) => {
+    if (isAsset(request.url())) assets.loaded++;
+  });
+  page.on('requestfailed', (request) => {
+    if (isAsset(request.url())) assets.failed.push(request.url());
+  });
 
   await context.setOffline(true);
   await page.reload();
@@ -38,4 +52,7 @@ test('a downloaded area draws with no network', async ({ page, context, request 
       )
       .toBeGreaterThan(0);
   }
+
+  expect(assets.failed, 'fonts and sprites load offline').toEqual([]);
+  expect(assets.loaded).toBeGreaterThan(0);
 });
