@@ -98,15 +98,16 @@ export const BASE_MAPS: Record<BaseMapId, BaseMapDef> = {
     id: "osm-raster",
     group: "OpenStreetMap",
     variant: "Raster",
-    maxzoom: 18,
+    // OpenTopoMap renders up to z17 (contour lines and hillshading, which the
+    // standard OpenStreetMap tiles lack); MapLibre overzooms past it.
+    maxzoom: 17,
     source: {
       kind: "raster",
-      // MapLibre has no {s} token. Leaflet was rotating through a/b/c, which OSM
-      // no longer wants -- a single host over HTTP/2 is what their tile usage
-      // policy now asks for, and it is one connection instead of three.
-      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+      // One host over HTTP/2 rather than the a/b/c subdomains: MapLibre has no
+      // {s} token, and it is one connection instead of three.
+      tiles: ["https://tile.opentopomap.org/{z}/{x}/{y}.png"],
       attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        'Map data: &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, SRTM | Map style: &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC-BY-SA</a>)',
     },
   },
   "osm-vector": {
