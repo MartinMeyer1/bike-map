@@ -229,7 +229,8 @@ Where things are tested:
   and keeps the rider signed in; a session the server refuses still ends.
 - `frontend/e2e/offline-area.e2e.ts` — a downloaded area draws base map,
   contours and its fonts and sprites (from Protomaps, stored with the area)
-  with no network, opened later offline: picker, extract, OPFS, style. The
+  with no network, opened later offline: picker, extract, OPFS, style.
+  Removing an area updates the storage figure at once. The
   backend extracts from `e2e/upstream.mjs`, which serves small real
   archives (`OFFLINE_OSM_URL`, `OFFLINE_DEM_URL`), never the planet ones.
 - `frontend/e2e/offline-trails.e2e.ts` — a trail added after the download

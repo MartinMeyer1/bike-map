@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Modal } from '../ui';
 import { useAppContext } from '../../hooks';
 import { removeArea } from '../../offline/area';
@@ -35,13 +35,19 @@ export const OfflineModal: React.FC<OfflineModalProps> = ({ isOpen, onClose, onP
   const trailsTransfer = jobs.trails.transfer;
   const [storage, setStorage] = useState<{ usage: number; quota: number } | null>(null);
 
+  const measureStorage = useCallback(() => {
+    void navigator.storage
+      ?.estimate?.()
+      .then(({ usage = 0, quota = 0 }) => setStorage({ usage, quota }));
+  }, []);
+
+  // Measured once files are written or deleted: a download ends (jobs) after
+  // its leftovers are removed, a removal when its promise settles.
   useEffect(() => {
     if (isOpen) {
-      void navigator.storage
-        ?.estimate?.()
-        .then(({ usage = 0, quota = 0 }) => setStorage({ usage, quota }));
+      measureStorage();
     }
-  }, [isOpen, area, trails]);
+  }, [isOpen, jobs, measureStorage]);
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} size="default" eyebrow="OFFLINE" title="Offline maps">
@@ -71,7 +77,7 @@ export const OfflineModal: React.FC<OfflineModalProps> = ({ isOpen, onClose, onP
                 type="button"
                 className={styles.button}
                 disabled={trailsTransfer !== null}
-                onClick={() => void removeTrails()}
+                onClick={() => void removeTrails().then(measureStorage)}
               >
                 REMOVE
               </button>
@@ -107,7 +113,7 @@ export const OfflineModal: React.FC<OfflineModalProps> = ({ isOpen, onClose, onP
                 CANCEL
               </button>
             ) : area ? (
-              <button type="button" className={styles.button} onClick={() => void removeArea()}>
+              <button type="button" className={styles.button} onClick={() => void removeArea().then(measureStorage)}>
                 REMOVE
               </button>
             ) : (

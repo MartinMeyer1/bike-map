@@ -56,3 +56,32 @@ test('a downloaded area draws with no network', async ({ page, context, request 
   expect(assets.failed, 'fonts and sprites load offline').toEqual([]);
   expect(assets.loaded).toBeGreaterThan(0);
 });
+
+// Guarantees the storage figure follows a removal at once: it used to be
+// read before the files were deleted, and was right only once the dialog
+// was opened again.
+test('removing an area frees its storage on screen', async ({ page, request }) => {
+  await signIn(page, request);
+  await page.goto('/');
+  await waitUntilInstalled(page);
+  await mapReady(page);
+  await page.evaluate(() => window.__map.jumpTo({ center: [7.306, 46.104], zoom: 14 }));
+  await page.getByTitle('Base map').click();
+  await page.getByRole('button', { name: 'OFFLINE MAPS' }).click();
+  await page.getByRole('button', { name: 'CHOOSE AREA' }).click();
+  await page.getByRole('button', { name: 'USE THIS VIEW' }).click();
+  await expect(page.getByLabel('Use the stored map')).toBeEnabled({ timeout: 30_000 });
+
+  const section = (name: string) =>
+    page.locator('section').filter({ has: page.getByRole('heading', { name, exact: true }) });
+  // The bar is usage over quota; the browser's own figures are the truth.
+  const shownVersusActual = async () => {
+    const style = await section('STORAGE').locator('[style*="width"]').getAttribute('style');
+    const { usage = 0, quota = 1 } = await page.evaluate(() => navigator.storage.estimate());
+    return Math.abs(parseFloat(style!.replace('width:', '')) - (usage / quota) * 100);
+  };
+
+  await section('AREA').getByRole('button', { name: 'REMOVE' }).click();
+  await expect(section('AREA').getByRole('button', { name: 'CHOOSE AREA' })).toBeVisible();
+  await expect.poll(shownVersusActual, { message: 'the bar shows the usage left' }).toBeLessThan(0.001);
+});
