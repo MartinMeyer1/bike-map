@@ -253,3 +253,45 @@ func TestExtractFailsWhenTheArchiveChangesMidway(t *testing.T) {
 		t.Error("extract succeeded across two versions of the archive")
 	}
 }
+
+// TestTilesReadsExactlyTheTilesAsked guarantees Tiles returns the content of
+// each tile asked that the archive holds, at the right ID, through leaf
+// directories and shared contents, and nothing for the tiles it lacks.
+func TestTilesReadsExactlyTheTilesAsked(t *testing.T) {
+	const maxZoom = 8
+	tiles := map[uint64][]byte{}
+	for x := uint32(0); x < 1<<maxZoom; x++ {
+		for y := uint32(0); y < 1<<maxZoom; y++ {
+			if y == 0 {
+				continue // absent from the archive
+			}
+			content := fmt.Sprintf("%d/%d%s", x, y, strings.Repeat("·", int(x*7+y*13)%97))
+			if x%4 == 0 {
+				content = "ocean" // same bytes for many tiles
+			}
+			tiles[TileID(maxZoom, x, y)] = []byte(content)
+		}
+	}
+	source := writeArchive(t, tiles, maxZoom, maxZoom)
+	if h, _ := parseHeader(source); h.LeafLength == 0 {
+		t.Fatal("the source should have leaf directories")
+	}
+	url := serve(t, &upstream{data: source, ranged: true, etag: func(int) string { return `"v1"` }})
+
+	asked := []uint64{TileID(maxZoom, 133, 89), TileID(maxZoom, 134, 89), TileID(maxZoom, 4, 200), TileID(maxZoom, 255, 255), TileID(maxZoom, 7, 0)}
+	got, err := Tiles(context.Background(), http.DefaultClient, url, asked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 4 {
+		t.Errorf("got %d tiles, want the 4 the archive holds", len(got))
+	}
+	for _, id := range asked[:4] {
+		if !bytes.Equal(got[id], tiles[id]) {
+			t.Errorf("tile %d holds %q, want %q", id, got[id], tiles[id])
+		}
+	}
+	if _, ok := got[asked[4]]; ok {
+		t.Error("a tile the archive lacks was returned")
+	}
+}
