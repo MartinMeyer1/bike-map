@@ -107,7 +107,10 @@ export const BASE_MAPS: Record<BaseMapId, BaseMapDef> = {
       // {s} token, and it is one connection instead of three.
       tiles: ["https://tile.opentopomap.org/{z}/{x}/{y}.png"],
       attribution:
-        'Map data: &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, SRTM | Map style: &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC-BY-SA</a>)',
+        // The shortest form both accept: OSM allows "© OpenStreetMap" linked to
+        // its copyright page, CC BY-SA wants author and licence; SRTM is asked
+        // for by OpenTopoMap. One line on a phone.
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, SRTM, &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC-BY-SA</a>)',
     },
   },
   "osm-vector": {
