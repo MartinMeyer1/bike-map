@@ -6,7 +6,7 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
-// SyncTrails interface for PostGIS synchronization operations
+// SyncTrails interface for keeping the tile generator in sync with PocketBase
 type SyncTrails interface {
 	SyncAllTrails(ctx context.Context, app core.App) error
 

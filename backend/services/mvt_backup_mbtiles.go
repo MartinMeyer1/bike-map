@@ -46,7 +46,7 @@ func NewMVTBackupMBTiles(snapshotDir string) (*MVTBackupMBTiles, error) {
 	m := &MVTBackupMBTiles{
 		db:          db,
 		minZoom:     6,
-		maxZoom:     18,
+		maxZoom:     12,
 		snapshotDir: snapshotDir,
 	}
 

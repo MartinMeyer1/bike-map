@@ -1,5 +1,5 @@
 // Unit tests for the GPX parser that turns an uploaded file into the line
-// stored in PostGIS and the elevation profile.
+// the tiles are drawn from and the elevation profile.
 package utils
 
 import (

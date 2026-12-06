@@ -7,14 +7,13 @@ A web app for sharing mountain bike trails with friends. Upload GPX files, rate 
 ## Tech Stack
 
 - **Frontend**: React (TypeScript), Vite, MapLibre GL rendering vector tiles
-- **Backend**: PocketBase (Go) for auth, data and files; PostGIS renders the trail tiles
+- **Backend**: PocketBase (Go) for auth, data and files; the trail tiles are rendered in Go from a SQLite index
 - **Routing**: BRouter for drawing routes, restricted to editors
 - **Deployment**: one Docker image (the Go backend also serves the built frontend), Docker Compose behind Traefik, built and deployed by GitHub Actions
 
 ## Running locally
 
 ```sh
-docker compose -f docker-compose.dev.yml up -d   # PostGIS
 cd backend && go run . serve                     # API on http://localhost:8090
 cd frontend && cp .env.example .env && npm install && npm run dev   # http://localhost:3000
 ```
@@ -22,8 +21,7 @@ cd frontend && cp .env.example .env && npm install && npm run dev   # http://loc
 ## Tests
 
 ```sh
-cd backend && go test -race ./...                    # unit and API access tests
-cd backend && go test -race -tags=integration ./...  # + PostGIS tile tests (needs Docker)
+cd backend && go test -race ./...                    # unit, tile and API access tests
 cd frontend && npm test
 ```
 

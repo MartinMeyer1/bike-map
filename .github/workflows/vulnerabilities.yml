@@ -29,7 +29,7 @@ jobs:
       # trace). Covers the Go version from go.mod too.
       - name: govulncheck (fixable vulnerabilities)
         run: |
-          go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 -format json -test -tags=integration ./... > vulns.json
+          go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 -format json -test ./... > vulns.json
           fixable=$(jq -r 'select(.finding.trace[0].function != null and (.finding.fixed_version // "") != "")
             | "\(.finding.osv): \(.finding.trace[0].module)@\(.finding.trace[0].version), fixed in \(.finding.fixed_version)"' vulns.json | sort -u)
           if [ -n "$fixable" ]; then

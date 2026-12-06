@@ -8,11 +8,10 @@ import (
 
 // Config holds all application configuration
 type Config struct {
-	Server   ServerConfig
-	Database DatabaseConfig
-	OAuth    OAuthConfig
-	Admin    AdminConfig
-	MBTiles  MBTilesConfig
+	Server  ServerConfig
+	OAuth   OAuthConfig
+	Admin   AdminConfig
+	MBTiles MBTilesConfig
 }
 
 // MBTilesConfig holds MBTiles backup storage configuration
@@ -25,15 +24,6 @@ type MBTilesConfig struct {
 type ServerConfig struct {
 	BaseURL     string
 	FrontendDir string // built frontend (Vite's dist/) served at /
-}
-
-// DatabaseConfig holds database connection configuration
-type DatabaseConfig struct {
-	Host     string
-	Port     int
-	Database string
-	User     string
-	Password string
 }
 
 // OAuthConfig holds OAuth provider configuration
@@ -59,13 +49,6 @@ func Load() *Config {
 		Server: ServerConfig{
 			BaseURL:     getEnv("BASE_URL", "http://localhost:8090"),
 			FrontendDir: getEnv("FRONTEND_DIR", "./public"),
-		},
-		Database: DatabaseConfig{
-			Host:     getEnv("POSTGRES_HOST", "localhost"),
-			Port:     getEnvInt("POSTGRES_PORT", 5432),
-			Database: getEnv("POSTGRES_DB", "gis"),
-			User:     getEnv("POSTGRES_USER", "gisuser"),
-			Password: getEnv("POSTGRES_PASSWORD", "gispass"),
 		},
 		OAuth: OAuthConfig{
 			Google: GoogleOAuthConfig{

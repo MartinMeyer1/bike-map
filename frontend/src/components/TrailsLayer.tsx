@@ -32,13 +32,13 @@ import {
   queryVisibleTrails,
 } from "../map/trailFeatures";
 
-/** Matches the backend's tile_config. */
+/** The backend's min zoom (MVTGeneratorSQLite). */
 const SOURCE_MIN_ZOOM = 6;
 
 /**
  * Where the backend stops adding anything.
  *
- * `get_simplification_tolerance` in mvt-server/initdb/init.sql returns 0 from
+ * `simplificationTolerance` in backend/services/mvt_generator_sqlite.go is 0 from
  * zoom 12 up, so a z13 tile carries exactly the geometry its z12 parent already
  * did, cut into four. Telling the source that 12 is as deep as it goes has
  * MapLibre scale that parent locally instead, and zooming or panning anywhere
@@ -48,7 +48,9 @@ const SOURCE_MIN_ZOOM = 6;
  * The cost is quantisation: a tile's geometry is snapped to a 4096-unit grid, so
  * at z12 the step is about 1.6m on the ground, roughly four screen pixels once
  * the map is at z18. If that reads as a staircase under the lines, 13 halves it
- * and 14 quarters it -- the backend serves every zoom either way.
+ * and 14 quarters it -- but the backend serves no deeper than this: raise its
+ * max zoom (indexZoom) with it. TestServedZoomsMatchTheFrontendSource checks
+ * the two agree.
  */
 const SOURCE_MAX_ZOOM = 12;
 

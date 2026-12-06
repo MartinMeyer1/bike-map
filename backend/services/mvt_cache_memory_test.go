@@ -47,7 +47,7 @@ func TestCacheTileLifecycle(t *testing.T) {
 	expectStatus(interfaces.TileNotFound)
 }
 
-// Zoom levels outside the served range (6-18) are an error, not an empty tile.
+// Zoom levels outside the served range (6-12) are an error, not an empty tile.
 func TestCacheRejectsZoomOutsideRange(t *testing.T) {
 	cache := NewMVTService()
 	for _, z := range []int{cache.GetMinZoom() - 1, cache.GetMaxZoom() + 1} {

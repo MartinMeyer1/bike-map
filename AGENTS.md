@@ -10,8 +10,8 @@ restates a Go default.
 - `backend/` — Go, PocketBase as a framework (`main.go` → `services/app.go`
   wires everything). PocketBase stores users, trails (+ GPX file), ratings,
   comments in SQLite under `pb_data/`.
-- `mvt-server/initdb/init.sql` — PostGIS schema, the tile index trigger and
-  `generate_mvt_tile()`. All tile rendering is SQL.
+- `backend/services/mvt_generator_sqlite.go` — the tile index and the tile
+  rendering, in Go (`paulmach/orb`) over a SQLite file.
 - `frontend/` — React + TypeScript + Vite, MapLibre GL. Reads trails **only
   from vector tiles**; there is no "list trails" API call.
 - `Dockerfile` — the one production image: builds the frontend and the
@@ -20,29 +20,34 @@ restates a Go default.
   `FROM scratch`: static binary, `public/`, CA certificates and `/tmp`, no
   shell (for one, run `busybox sh` with `--pid`, `--network` and
   `--volumes-from` set to the container; see the Dockerfile).
-- `docker-compose.yml` — production (Traefik, PostGIS, backend).
+- `docker-compose.yml` — production (Traefik, backend).
   BRouter is proxied to brouter.de behind `/api/auth/validate` (ForwardAuth:
-  editors and admins only). `docker-compose.dev.yml` — PostGIS for local dev.
+  editors and admins only).
 
 ## How a trail reaches the map
 
 1. PocketBase record saved → hooks in `services/hook_manager.go`.
 2. `services/orchestration.go` reads the GPX (`utils/gpx.go`, first track only),
-   upserts the trail in PostGIS, and invalidates + queues its tiles.
-3. A PostGIS trigger fills `trail_tiles` (which tiles each trail crosses,
-   zoom 6–18). Tiles are rendered from that index.
+   upserts the trail in the tile generator, and invalidates + queues its tiles.
+3. The generator stores the trail in a SQLite file: its tile properties,
+   its line once per simplification tolerance (full detail from z12,
+   0.0005° z9–11, 0.001° z7–8, 0.01° z6), and in `trail_tiles` the quadkeys
+   of the z12 tiles it crosses. A tile at any zoom is one quadkey range of
+   that index; its trails are drawn with the line of the tile's tolerance.
+   Tiles stop at z12, the first zoom at full detail: the frontend source has
+   `maxzoom: 12` and MapLibre overzooms it. Change both together
+   (`TestServedZoomsMatchTheFrontendSource`).
 4. `services/mvt_cache_memory.go` caches tiles; one worker goroutine
    regenerates them (priority queue for HTTP misses, background queue for
    invalidations). An in-memory MBTiles backup is snapshotted to disk.
 5. `GET /api/tiles/{z}/{x}/{y}.mvt` serves from the cache. The frontend busts
    its own cache with a `?cache=` version after edits.
 
-The backend refuses to start if PostGIS is unreachable (Docker's restart
-policy retries it): running without it would serve an empty map.
-
-PostGIS is derived data: at startup `SyncAllTrails` rebuilds it from
-PocketBase, and every production deploy deletes the PostGIS volume and
-re-runs `init.sql`. So `init.sql` changes ship by just deploying.
+The SQLite file of the generator is derived data, in the temp dir: its
+schema is recreated at every startup and `SyncAllTrails` refills it from
+PocketBase. So schema or tolerance changes ship by just deploying. The
+backend refuses to start if the file cannot be opened: running without it
+would serve an empty map.
 
 ## Domain rules
 
@@ -66,16 +71,16 @@ migration.
 
 ## Gotchas
 
-- PocketBase returns `"null"` for an empty JSON field (e.g. `tags`). Tile SQL
-  must tolerate JSON null, or one trail breaks every tile it crosses.
-- `ST_AsMVT` encodes `DECIMAL` as a string: cast numeric columns to `REAL`.
+- PocketBase returns `"null"` for an empty JSON field (e.g. `tags`). The
+  generator must tolerate JSON null, or one trail breaks every tile it crosses.
 - A trail's tile properties are the frontend contract (`MVTTrailProperties`
-  in `frontend/src/types`); renaming a column in `init.sql` breaks the map.
+  in `frontend/src/types`); renaming a field of `trailProps` breaks the map.
 - Several files are not gofmt-clean; don't reformat unrelated code.
 - The `scratch` image needs the CA certificates and `/tmp` the Dockerfile
   copies in: without them the Google login fails (`x509: certificate signed
-  by unknown authority`) and requests over 16 MB fail (PocketBase buffers
-  them to `/tmp`). No test covers either; check by hand if the Dockerfile
+  by unknown authority`), requests over 16 MB fail (PocketBase buffers
+  them to `/tmp`) and the backend does not start (the tile generator's SQLite
+  file is in `/tmp`). No test covers either; check by hand if the Dockerfile
   changes.
 
 ## Updating dependencies
@@ -109,8 +114,8 @@ if `develop` holds unreleased work.
 - Bumping Go's `go` directive means bumping `golang:` in the `Dockerfile`.
 - **Docker images** are pinned to an exact tag plus the multi-arch index
   digest (`image:tag@sha256:…`, digest from
-  `docker buildx imagetools inspect <image:tag>`), in the `Dockerfile`s, both
-  compose files and `postgis_integration_test.go`. Never `latest` or a bare
+  `docker buildx imagetools inspect <image:tag>`), in the `Dockerfile` and
+  the compose file. Never `latest` or a bare
   major. The exception is our own `bike-map-backend:main`, which CI builds.
 - **npm**: `npm update` only moves the lockfile and leaves the
   `package.json` ranges behind; bump with `npm install <pkg>@<version>` so
@@ -121,16 +126,14 @@ if `develop` holds unreleased work.
 ## Running locally
 
 ```sh
-docker compose -f docker-compose.dev.yml up -d   # PostGIS on :5432
-cd backend && go run . serve                     # PocketBase on :8090 (defaults match the dev DB)
+cd backend && go run . serve                     # PocketBase on :8090
 cd frontend && npm install && npm run dev        # Vite on :3000 (copy .env.example to .env)
 ```
 
 ## Tests
 
 ```sh
-cd backend && go test -race ./...                    # unit + PocketBase API tests, no Docker (~2 min with -race)
-cd backend && go test -race -tags=integration ./...  # + PostGIS via testcontainers (needs Docker)
+cd backend && go test -race ./...                    # unit, tile + PocketBase API tests, no Docker (~2 min with -race)
 cd frontend && npm test && npm run lint && npx tsc --noEmit
 ```
 
@@ -148,10 +151,12 @@ Where things are tested:
 - `backend/services/orchestration_test.go`, `mvt_cache_memory_test.go` —
   cache invalidation, ghost trails, concurrency (`-race`), with a fake
   generator.
-- `backend/services/postgis_integration_test.go` (`//go:build integration`)
-  — real PostGIS: tile index, where tiles draw a trail (decoded, < 2 m),
-  property contract, deleted/moved trails leave no ghost, full chain from a
-  PocketBase change to the served tile.
+- `backend/services/mvt_generator_sqlite_test.go` — the real generator on a
+  SQLite file, tiles decoded: index = tiles the line crosses, where tiles
+  draw a trail (< 2 m), simplification per zoom, lines past tile seams, one
+  marker per trail end, property values, ground distance, deleted/moved
+  trails leave no ghost, full chain from a PocketBase change to the served
+  tile.
 - `backend/apiHandlers/*_test.go` — HTTP caching and routing: the built
   frontend (deep links, assets, the API not swallowed by the SPA fallback)
   and tiles (empty ones must be browser-cacheable too: MapLibre re-requests
