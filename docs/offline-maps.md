@@ -105,6 +105,9 @@ choose, and a cheap freshness check.
   terrain (one extract per rider at a time), then the trails.
 - **Trails.** The world file; at launch with network it is revalidated
   (304 when unchanged), else re-downloaded whole.
+- **Installable**: a web app manifest and a touch icon. Safari on iOS
+  deletes the storage of a site unused for 7 days unless it is on the Home
+  Screen, so iPhone riders in a tab are told to add it there.
 - **Offline mode** draws the stored area and trails only; it turns on at
   launch when there is no network and an area is stored.
 

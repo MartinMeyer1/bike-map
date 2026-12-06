@@ -177,7 +177,11 @@ Safari's engine). `npm run e2e:docker` runs them in the same image as CI,
 browsers included; `npm run e2e` runs them with locally installed browsers
 (`npx playwright install`). The image tag follows `@playwright/test`
 (Renovate groups them). Emulation does not cover the real Safari toolbar,
-notches or system bars: check those by hand on a phone.
+notches, system bars, installing, or Safari's storage eviction. Before a
+release that touches offline maps, on a real iPhone: add the app to the
+Home Screen, download an area, switch to airplane mode, relaunch it, and
+check the map, the trails and that no control sits under the notch, the
+home indicator or Safari's toolbar.
 
 CI (`.github/workflows/test.yml`) runs all of the above, end-to-end included, on pushes and PRs to
 `main` and `develop`. `.github/workflows/vulnerabilities.yml` scans
@@ -238,6 +242,9 @@ Where things are tested:
 - `frontend/e2e/layout.e2e.ts` — on a small phone and a phone in
   landscape, the map controls, the offline dialog and the area picker are
   on screen and nothing covers them.
+- `frontend/e2e/install.e2e.ts` — the app is installable (manifest, icon,
+  both offline); iPhone riders in a Safari tab are told to add it to the
+  Home Screen.
 - `frontend/src/offline/size.test.ts` — the area picker counts tiles as the
   server does.
 

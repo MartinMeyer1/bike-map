@@ -8,6 +8,13 @@ import { setOffline, useOffline } from '../../offline/store';
 import { formatBytes } from '../../offline/size';
 import styles from './offlineModal.module.css';
 
+/**
+ * Safari on iOS deletes what a site stored once it goes 7 days without a
+ * visit, unless the site is on the Home Screen. It alone sets
+ * navigator.standalone: false in a tab, true once installed.
+ */
+const IN_IOS_TAB = (navigator as { standalone?: boolean }).standalone === false;
+
 interface OfflineModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -117,6 +124,13 @@ export const OfflineModal: React.FC<OfflineModalProps> = ({ isOpen, onClose, onP
 
           {jobs.area.error && <p className={styles.error}>{jobs.area.error}</p>}
         </section>
+
+        {IN_IOS_TAB && (
+          <p className={styles.hint}>
+            Add BikeMap to your Home Screen (Share, then Add to Home Screen): Safari deletes the
+            maps of a site you have not opened for 7 days.
+          </p>
+        )}
 
         <section>
           <h4 className={styles.heading}>OFFLINE MODE</h4>

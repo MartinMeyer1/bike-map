@@ -1,0 +1,10 @@
+{
+  "name": "BikeMap",
+  "short_name": "BikeMap",
+  "description": "Share MTB singletracks among friends, and ride them offline.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#26231d",
+  "theme_color": "#26231d",
+  "icons": [{ "src": "/rock.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+}
