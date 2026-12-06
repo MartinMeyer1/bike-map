@@ -232,6 +232,8 @@ Where things are tested:
   safely; fuzz test (`go test -fuzz=FuzzSetTrackElevations ./utils/`).
 - `backend/dem/dem_test.go` — elevations read from real Mapterhorn tiles,
   interpolation, refusals before any download.
+- `backend/services/download_test.go` — GPX downloads come gzipped (the
+  elevation profile fetches one per trail opened).
 - `backend/services/elevation_test.go` — uploads and the startup pass
   store the DEM elevations, keep the file when Mapterhorn fails, never
   overwrite a file replaced meanwhile.

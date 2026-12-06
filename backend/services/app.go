@@ -181,6 +181,7 @@ func (a *AppService) SetupRoutes(e *core.ServeEvent) {
 
 	a.offlineHandler.SetupRoutes(e)
 	a.frontendHandler.SetupRoutes(e)
+	apiHandlers.CompressGPXDownloads(e)
 }
 
 // SyncAllTrailsAtStartup performs initial sync of all trails to generator and generates tiles
