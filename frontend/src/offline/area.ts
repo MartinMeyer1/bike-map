@@ -21,6 +21,7 @@ export async function downloadArea(
   let bytes = 0;
   try {
     for (const part of ['osm', 'dem'] as const) {
+      onProgress(part, 0, 0);
       const result = await download(
         `${API_BASE_URL}/api/offline/${part}.pmtiles?bbox=${bbox}`,
         files[part],

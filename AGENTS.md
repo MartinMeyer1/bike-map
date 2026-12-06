@@ -230,6 +230,11 @@ Where things are tested:
   reaches the phone at its next launch online and draws offline; a launch
   with nothing changed gets a 304. Slow (~1.5 min): it waits for the server
   to rebuild its trail archive (30 s after changes settle), twice.
+- `frontend/e2e/offline-refusals.e2e.ts` — the server's refusals (422,
+  429, 503, 502) are shown and store nothing, a cancelled download leaves
+  no file, signed-out riders are told to sign in. Refusals are faked with
+  routes, which Playwright's WebKit does not apply to worker requests: those
+  run in Chromium only.
 - `frontend/src/offline/size.test.ts` — the area picker counts tiles as the
   server does.
 
