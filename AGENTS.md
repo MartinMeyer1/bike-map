@@ -235,6 +235,9 @@ Where things are tested:
   no file, signed-out riders are told to sign in. Refusals are faked with
   routes, which Playwright's WebKit does not apply to worker requests: those
   run in Chromium only.
+- `frontend/e2e/layout.e2e.ts` — on a small phone and a phone in
+  landscape, the map controls, the offline dialog and the area picker are
+  on screen and nothing covers them.
 - `frontend/src/offline/size.test.ts` — the area picker counts tiles as the
   server does.
 
