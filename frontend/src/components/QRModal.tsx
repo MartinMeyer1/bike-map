@@ -1,4 +1,5 @@
 import React from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import { Modal, Button } from './ui';
 import styles from './QRModal.module.css';
 
@@ -28,9 +29,10 @@ export const QRModal: React.FC<QRModalProps> = ({ isOpen, onClose, fileUrl }) =>
     >
       <div className={styles.content}>
         <div className={styles.qrFrame}>
-          <img
-            src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(fileUrl)}`}
-            alt="QR code linking to the trail's GPX file"
+          <QRCodeSVG
+            value={fileUrl}
+            size={200}
+            title="QR code linking to the trail's GPX file"
             className={styles.qrImage}
           />
         </div>
