@@ -31,6 +31,10 @@ var offlineLimits = apiHandlers.OfflineLimits{
 	Timeout: 10 * time.Minute,
 }
 
+// buildListTimeout bounds the lookup of the newest build, made under a lock
+// every extract of the base map waits on.
+var buildListTimeout = 10 * time.Second
+
 func offlineSources(client *http.Client, cfg config.OfflineConfig) map[string]apiHandlers.OfflineSource {
 	osm := protomapsSource(client, protomapsBuildList, protomapsBuilds)
 	if cfg.OSMURL != "" {
@@ -59,7 +63,9 @@ func protomapsSource(client *http.Client, listURL, base string) apiHandlers.Offl
 		if url != "" && time.Since(fetched) < 6*time.Hour {
 			return url, nil
 		}
-		newest, err := newestProtomapsBuild(ctx, client, listURL)
+		listCtx, cancel := context.WithTimeout(ctx, buildListTimeout)
+		defer cancel()
+		newest, err := newestProtomapsBuild(listCtx, client, listURL)
 		if err != nil {
 			if url != "" {
 				return url, nil // the cached build lives a week

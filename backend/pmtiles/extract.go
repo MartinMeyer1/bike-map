@@ -166,6 +166,9 @@ func Plan(ctx context.Context, client *http.Client, url string, bbox Bbox, limit
 	needed := map[uint64]entry{}
 	for _, id := range ids {
 		if e, ok := findTile(root, id); ok && e.RunLength == 0 {
+			if e.Length > maxDirectory {
+				return nil, errors.New("corrupt archive")
+			}
 			needed[e.Offset] = e
 		}
 	}

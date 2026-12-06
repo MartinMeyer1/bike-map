@@ -45,11 +45,22 @@ export function getOffline(): OfflineState {
   return state;
 }
 
+/*
+ * Other tabs share the files: saving merges into what is stored now, not
+ * into this tab's copy, and their changes reach this tab's components.
+ */
 export function setOffline(patch: Partial<OfflineState>): void {
-  state = { ...state, ...patch };
+  state = { ...read(), ...patch };
   localStorage.setItem(KEY, JSON.stringify(state));
   listeners.forEach((listener) => listener());
 }
+
+window.addEventListener('storage', (event) => {
+  if (event.key === KEY) {
+    state = read();
+    listeners.forEach((listener) => listener());
+  }
+});
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
@@ -60,7 +71,12 @@ export function useOffline(): OfflineState {
   return useSyncExternalStore(subscribe, getOffline);
 }
 
-/** The files the state points to: every other one is a leftover. */
+/**
+ * The files the stored state points to: every other one is a leftover. Read
+ * from storage, not this tab's copy, which may not have heard of a file
+ * another tab just stored.
+ */
 export function referencedFiles(): string[] {
-  return [state.area?.osm, state.area?.dem, state.trails?.file].filter((f): f is string => !!f);
+  const { area, trails } = read();
+  return [area?.osm, area?.dem, trails?.file].filter((f): f is string => !!f);
 }

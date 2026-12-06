@@ -63,7 +63,9 @@ function demSource(file: string): DemSource {
     sparse: true,
     worker: false,
   });
-  // DemSource takes no tile reader; its manager does.
+  // DemSource takes no tile reader; its manager does. Not public API: check
+  // it still exists at every maplibre-contour update (offline-area.e2e.ts
+  // fails if contours stop drawing).
   (source.manager as unknown as { getTile: unknown }).getTile = async (url: string, abort: AbortController) => {
     const data = await readTile(url, abort.signal);
     if (!data) {

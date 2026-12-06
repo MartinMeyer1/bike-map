@@ -24,13 +24,11 @@ const precached = new Set(files);
 const ASSETS = 'https://protomaps.github.io/basemaps-assets/';
 const ASSETS_CACHE = 'basemaps-assets';
 
+// No skipWaiting: a new version activates once the pages of the old one are
+// closed. Activating deletes the old build's cache, which an open page still
+// loads files from (the download worker, fetched at the first download).
 sw.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches
-      .open(CACHE)
-      .then((cache) => cache.addAll(files))
-      .then(() => sw.skipWaiting()),
-  );
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(files)));
 });
 
 sw.addEventListener('activate', (event) => {

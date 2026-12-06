@@ -46,6 +46,11 @@ worker.onmessage = async ({ data }: MessageEvent<DownloadRequest>) => {
         received += value.byteLength;
         post({ type: 'progress', received, total });
       }
+      // The server cuts an extract that fails midway short of its length;
+      // the file is left for removeUnreferenced.
+      if (total && received !== total) {
+        throw new Error('The download was interrupted');
+      }
       handle.flush();
     } finally {
       handle.close();

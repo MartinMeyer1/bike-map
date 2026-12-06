@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 	"net/http"
@@ -315,5 +316,38 @@ func TestOffsetsThatOverflowAreRefused(t *testing.T) {
 	}
 	if _, err := Plan(context.Background(), http.DefaultClient, serve(t, &upstream{data: b, ranged: true}), world, noLimits); err == nil {
 		t.Error("Plan accepted the archive")
+	}
+}
+
+// TestHugeLeafDirectoriesAreRefusedBeforeDownload guarantees a leaf pointer
+// claiming gigabytes is refused like an oversized root directory, before the
+// server asks for (and buffers) that many bytes.
+func TestHugeLeafDirectoriesAreRefusedBeforeDownload(t *testing.T) {
+	root, err := serializeDirectory([]entry{{TileID: 0, Offset: 0, Length: maxDirectory + 1}}, compressionGzip)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := Header{
+		RootOffset: headerLen, RootLength: uint64(len(root)),
+		LeafOffset: headerLen + uint64(len(root)), LeafLength: maxDirectory + 1,
+		InternalCompression: compressionGzip, TileCompression: compressionNone, TileType: tileTypeMVT,
+	}
+	b := append(h.bytes(), root...)
+
+	var largest atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var from, to int64
+		if _, err := fmt.Sscanf(r.Header.Get("Range"), "bytes=%d-%d", &from, &to); err == nil && to-from+1 > largest.Load() {
+			largest.Store(to - from + 1)
+		}
+		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(b))
+	}))
+	defer srv.Close()
+
+	if _, err := Plan(context.Background(), http.DefaultClient, srv.URL, world, noLimits); err == nil {
+		t.Error("Plan accepted the archive")
+	}
+	if n := largest.Load(); n > maxDirectory {
+		t.Errorf("asked the upstream for %d bytes of directory", n)
 	}
 }

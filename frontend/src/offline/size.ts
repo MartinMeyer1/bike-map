@@ -3,7 +3,10 @@
  * counts them (backend/pmtiles, tileRange), bytes from average tile sizes.
  */
 
-/** The server's limits per extract (backend/services/offline.go). */
+/**
+ * The server's limits per extract (backend/services/offline.go; kept equal
+ * by TestExtractLimitsMatchTheAreaPicker).
+ */
 const MAX_TILES = 50_000;
 const MAX_BYTES = 300 * 2 ** 20;
 

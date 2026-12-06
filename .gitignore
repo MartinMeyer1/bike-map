@@ -76,3 +76,6 @@ backend/data/*
 # Playwright
 frontend/test-results/
 frontend/playwright-report/
+
+# TypeScript incremental build state
+*.tsbuildinfo

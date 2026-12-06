@@ -41,7 +41,10 @@ export type BaseMapSource =
    */
   | { kind: "offline" };
 
-/** The three forms each provider is offered in, and the picker's button text. */
+/**
+ * The forms each provider is offered in, and the picker's button text;
+ * "Offline" is the stored area's.
+ */
 export type BaseMapVariant = "Raster" | "Vector" | "3D" | "Offline";
 
 export interface BaseMapDef {
@@ -142,8 +145,8 @@ export const BASE_MAP_IDS = Object.keys(BASE_MAPS) as BaseMapId[];
 export const DEFAULT_BASE_MAP: BaseMapId = "osm-raster";
 
 /**
- * The order the picker lists its groups in. "Offline" is absent: it exists
- * once an area is downloaded, and offline mode, not the list, selects it.
+ * The order the picker lists its groups in. "Offline" is absent: the picker
+ * shows it in a section of its own, beside the offline settings.
  */
 export const BASE_MAP_GROUPS: BaseMapGroup[] = ["Swisstopo", "OpenStreetMap"];
 
