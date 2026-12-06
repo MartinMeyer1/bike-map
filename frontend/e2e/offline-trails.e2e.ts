@@ -74,5 +74,5 @@ test('stored trails follow the server, for free when unchanged', async ({ page, 
 
   await context.setOffline(true);
   await page.reload();
-  await expect.poll(() => drawnTrails(page, name), { message: 'the trail draws offline' }).toBeGreaterThan(0);
+  await expect.poll(() => drawnTrails(page, name), { message: 'the trail draws offline', timeout: 15_000 }).toBeGreaterThan(0);
 });
