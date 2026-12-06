@@ -108,11 +108,7 @@ func (e *Extract) Size() int64 { return e.size }
 func Plan(ctx context.Context, client *http.Client, url string, bbox Bbox, limits Limits) (*Extract, error) {
 	src := &remote{client: client, url: url}
 
-	start, err := src.get(ctx, 0, rootMax, true)
-	if err != nil {
-		return nil, err
-	}
-	h, err := parseHeader(start)
+	h, section, root, err := open(ctx, src)
 	if err != nil {
 		return nil, err
 	}
@@ -126,26 +122,6 @@ func Plan(ctx context.Context, client *http.Client, url string, bbox Bbox, limit
 		return nil, fmt.Errorf("%w: %d tiles", ErrTooLarge, count)
 	}
 
-	section := func(offset, length uint64) ([]byte, error) {
-		if offset > math.MaxInt64 || length > maxDirectory { // also keeps offset+length from wrapping
-			return nil, errors.New("corrupt archive")
-		}
-		if length == 0 {
-			return nil, nil
-		}
-		if offset+length <= uint64(len(start)) {
-			return start[offset : offset+length], nil
-		}
-		return src.get(ctx, offset, length, false)
-	}
-	rootBytes, err := section(h.RootOffset, h.RootLength)
-	if err != nil {
-		return nil, err
-	}
-	root, err := parseDirectory(rootBytes, h.InternalCompression)
-	if err != nil {
-		return nil, err
-	}
 	metadata, err := section(h.MetadataOffset, h.MetadataLength)
 	if err != nil {
 		return nil, err
@@ -160,54 +136,9 @@ func Plan(ctx context.Context, client *http.Client, url string, bbox Bbox, limit
 			}
 		}
 	}
-	slices.Sort(ids)
-
-	// Leaf directories the bbox needs, read in merged ranges.
-	needed := map[uint64]entry{}
-	for _, id := range ids {
-		if e, ok := findTile(root, id); ok && e.RunLength == 0 {
-			if e.Length > maxDirectory {
-				return nil, errors.New("corrupt archive")
-			}
-			needed[e.Offset] = e
-		}
-	}
-	leaves := map[uint64][]entry{}
-	var leafPieces []piece
-	for _, e := range needed {
-		leafPieces = append(leafPieces, piece{h.LeafOffset + e.Offset, e.Length})
-	}
-	for _, c := range merge(leafPieces) {
-		b, err := src.get(ctx, c.start, c.end-c.start, false)
-		if err != nil {
-			return nil, err
-		}
-		for _, p := range c.pieces {
-			dir, err := parseDirectory(b[p.offset-c.start:p.offset-c.start+uint64(p.length)], h.InternalCompression)
-			if err != nil {
-				return nil, err
-			}
-			leaves[p.offset-h.LeafOffset] = dir
-		}
-	}
-
-	// Each tile of the bbox present in the source, and its content.
-	type tile struct {
-		id      uint64
-		content piece
-	}
-	var tiles []tile
-	for _, id := range ids {
-		e, ok := findTile(root, id)
-		if ok && e.RunLength == 0 {
-			e, ok = findTile(leaves[e.Offset], id)
-			if ok && e.RunLength == 0 {
-				return nil, errors.New("nested leaf directories are not supported")
-			}
-		}
-		if ok {
-			tiles = append(tiles, tile{id, piece{h.DataOffset + e.Offset, e.Length}})
-		}
+	tiles, err := lookup(ctx, src, h, root, ids)
+	if err != nil {
+		return nil, err
 	}
 
 	// Contents in source order, each once; their offsets in the extract.
@@ -263,6 +194,130 @@ func Plan(ctx context.Context, client *http.Client, url string, bbox Bbox, limit
 		return nil, fmt.Errorf("%w: %d bytes", ErrTooLarge, size)
 	}
 	return &Extract{src: src, prefix: prefix, chunks: merge(contents), size: size}, nil
+}
+
+// Tiles reads the tiles ids of the remote archive at url: the content of
+// each one the archive holds; the ones it lacks are not in the map.
+func Tiles(ctx context.Context, client *http.Client, url string, ids []uint64) (map[uint64][]byte, error) {
+	src := &remote{client: client, url: url}
+	h, _, root, err := open(ctx, src)
+	if err != nil {
+		return nil, err
+	}
+	tiles, err := lookup(ctx, src, h, root, ids)
+	if err != nil {
+		return nil, err
+	}
+
+	var contents []piece
+	seen := map[uint64]bool{}
+	for _, t := range tiles {
+		if !seen[t.content.offset] {
+			seen[t.content.offset] = true
+			contents = append(contents, t.content)
+		}
+	}
+	data := map[uint64][]byte{} // by offset in the source
+	for _, c := range merge(contents) {
+		b, err := src.get(ctx, c.start, c.end-c.start, false)
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range c.pieces {
+			data[p.offset] = b[p.offset-c.start : p.offset-c.start+uint64(p.length)]
+		}
+	}
+	out := make(map[uint64][]byte, len(tiles))
+	for _, t := range tiles {
+		out[t.id] = data[t.content.offset]
+	}
+	return out, nil
+}
+
+// open reads the header and the root directory of the archive. section
+// reads a part of it, from what is already fetched when it can.
+func open(ctx context.Context, src *remote) (h Header, section func(offset, length uint64) ([]byte, error), root []entry, err error) {
+	start, err := src.get(ctx, 0, rootMax, true)
+	if err != nil {
+		return h, nil, nil, err
+	}
+	if h, err = parseHeader(start); err != nil {
+		return h, nil, nil, err
+	}
+	section = func(offset, length uint64) ([]byte, error) {
+		if offset > math.MaxInt64 || length > maxDirectory { // also keeps offset+length from wrapping
+			return nil, errors.New("corrupt archive")
+		}
+		if length == 0 {
+			return nil, nil
+		}
+		if offset+length <= uint64(len(start)) {
+			return start[offset : offset+length], nil
+		}
+		return src.get(ctx, offset, length, false)
+	}
+	rootBytes, err := section(h.RootOffset, h.RootLength)
+	if err != nil {
+		return h, nil, nil, err
+	}
+	root, err = parseDirectory(rootBytes, h.InternalCompression)
+	return h, section, root, err
+}
+
+// tile is a tile of the source and where its content is.
+type tile struct {
+	id      uint64
+	content piece
+}
+
+// lookup finds the tiles ids, sorted, that the archive holds, reading the
+// leaf directories they need in merged ranges.
+func lookup(ctx context.Context, src *remote, h Header, root []entry, ids []uint64) ([]tile, error) {
+	ids = slices.Clone(ids)
+	slices.Sort(ids)
+
+	needed := map[uint64]entry{}
+	for _, id := range ids {
+		if e, ok := findTile(root, id); ok && e.RunLength == 0 {
+			if e.Length > maxDirectory {
+				return nil, errors.New("corrupt archive")
+			}
+			needed[e.Offset] = e
+		}
+	}
+	leaves := map[uint64][]entry{}
+	var leafPieces []piece
+	for _, e := range needed {
+		leafPieces = append(leafPieces, piece{h.LeafOffset + e.Offset, e.Length})
+	}
+	for _, c := range merge(leafPieces) {
+		b, err := src.get(ctx, c.start, c.end-c.start, false)
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range c.pieces {
+			dir, err := parseDirectory(b[p.offset-c.start:p.offset-c.start+uint64(p.length)], h.InternalCompression)
+			if err != nil {
+				return nil, err
+			}
+			leaves[p.offset-h.LeafOffset] = dir
+		}
+	}
+
+	var tiles []tile
+	for _, id := range ids {
+		e, ok := findTile(root, id)
+		if ok && e.RunLength == 0 {
+			e, ok = findTile(leaves[e.Offset], id)
+			if ok && e.RunLength == 0 {
+				return nil, errors.New("nested leaf directories are not supported")
+			}
+		}
+		if ok {
+			tiles = append(tiles, tile{id, piece{h.DataOffset + e.Offset, e.Length}})
+		}
+	}
+	return tiles, nil
 }
 
 // merge groups pieces, sorted by offset, into range requests.

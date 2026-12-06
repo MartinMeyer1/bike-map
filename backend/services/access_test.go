@@ -71,7 +71,7 @@ func newTestApp(t testing.TB, orchestration *OrchestrationService) *tests.TestAp
 		t.Fatal(err)
 	}
 	setupCollections(t, app)
-	NewHookManagerService(NewAuthService(&config.Config{}), orchestration).SetupAllHooks(app)
+	NewHookManagerService(NewAuthService(&config.Config{}), orchestration, nil).SetupAllHooks(app)
 
 	newUser(t, app, viewerID, "Viewer")
 	newUser(t, app, editorID, "Editor")

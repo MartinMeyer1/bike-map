@@ -34,7 +34,12 @@ restates a Go default.
 
 ## How a trail reaches the map
 
-1. PocketBase record saved → hooks in `services/hook_manager.go`.
+1. PocketBase record saved → hooks in `services/hook_manager.go`. An
+   uploaded GPX first gets its track elevations from Mapterhorn's z12
+   terrain (`services/elevation.go`, `dem/`): only the `<ele>` of track
+   points change, edited in place, and a comment at the end marks the
+   file. If Mapterhorn cannot be reached, the upload is kept as is; at
+   every startup a background pass does the stored GPX not marked yet.
 2. `services/orchestration.go` reads the GPX (`utils/gpx.go`, first track only),
    upserts the trail in the tile generator, and invalidates + queues its tiles.
 3. The generator stores the trail in a SQLite file: its tile properties,
@@ -222,6 +227,16 @@ Where things are tested:
   the served tiles; a deleted trail leaves no ghost in it.
 - `backend/utils/gpx_test.go` — GPX parsing, plus a fuzz test
   (`go test -fuzz=FuzzParseGPXFile ./utils/`).
+- `backend/utils/gpx_elevation_test.go` — setting track elevations changes
+  nothing else in the file, byte for byte; refuses what it cannot edit
+  safely; fuzz test (`go test -fuzz=FuzzSetTrackElevations ./utils/`).
+- `backend/dem/dem_test.go` — elevations read from real Mapterhorn tiles,
+  interpolation, refusals before any download.
+- `backend/services/download_test.go` — GPX downloads come gzipped (the
+  elevation profile fetches one per trail opened).
+- `backend/services/elevation_test.go` — uploads and the startup pass
+  store the DEM elevations, keep the file when Mapterhorn fails, never
+  overwrite a file replaced meanwhile.
 - `frontend/src/**/*.test.ts` — Vitest: GPX round trip, tile feature
   conversion, geo helpers, `canEditTrail`.
 - `frontend/e2e/offline-boot.e2e.ts` — the app opens with no network once
