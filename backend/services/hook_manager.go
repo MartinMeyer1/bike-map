@@ -19,16 +19,19 @@ import (
 type HookManagerService struct {
 	authService          *AuthService
 	orchestrationService *OrchestrationService
+	elevations           ElevationSource // nil: GPX elevations are kept as uploaded
 }
 
 // NewHookManagerService creates a new hook manager service
 func NewHookManagerService(
 	authService *AuthService,
 	orchestrationService *OrchestrationService,
+	elevations ElevationSource,
 ) *HookManagerService {
 	return &HookManagerService{
 		authService:          authService,
 		orchestrationService: orchestrationService,
+		elevations:           elevations,
 	}
 }
 
@@ -91,6 +94,9 @@ func (h *HookManagerService) setupTrailHooks(app core.App) {
 			if err := validateUploadedGPX(e.Record); err != nil {
 				return err
 			}
+			if h.elevations != nil {
+				setUploadedDEMElevations(e.Request.Context(), h.elevations, e.Record)
+			}
 
 			// Ignore for superusers
 			if e.HasSuperuserAuth() {
@@ -119,6 +125,9 @@ func (h *HookManagerService) setupTrailHooks(app core.App) {
 		if e.Collection.Name == "trails" {
 			if err := validateUploadedGPX(e.Record); err != nil {
 				return err
+			}
+			if h.elevations != nil {
+				setUploadedDEMElevations(e.Request.Context(), h.elevations, e.Record)
 			}
 
 			confirmed := !e.Record.Original().GetBool("ridden") && e.Record.GetBool("ridden")

@@ -264,7 +264,7 @@ func TestTrailDeletedInPocketBaseVanishesFromServedTiles(t *testing.T) {
 	orchestration := NewOrchestrationService(g, NewEngagementService(app), cache, nil, SnapshotConfig{})
 	cache.SetTileRequester(orchestration)
 	t.Cleanup(orchestration.Stop)
-	NewHookManagerService(NewAuthService(nil), orchestration).SetupAllHooks(app)
+	NewHookManagerService(NewAuthService(nil), orchestration, nil).SetupAllHooks(app)
 
 	// Fixtures were saved before the hooks existed: sync them like startup does.
 	if err := orchestration.SyncAllTrails(context.Background(), app); err != nil {
@@ -325,7 +325,7 @@ func TestRatingReachesTheTile(t *testing.T) {
 	orchestration := NewOrchestrationService(g, NewEngagementService(app), cache, nil, SnapshotConfig{})
 	cache.SetTileRequester(orchestration)
 	t.Cleanup(orchestration.Stop)
-	NewHookManagerService(NewAuthService(nil), orchestration).SetupAllHooks(app)
+	NewHookManagerService(NewAuthService(nil), orchestration, nil).SetupAllHooks(app)
 	if err := orchestration.SyncAllTrails(context.Background(), app); err != nil {
 		t.Fatal(err)
 	}

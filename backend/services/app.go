@@ -1,6 +1,7 @@
 package services
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"hash/crc32"
@@ -11,6 +12,7 @@ import (
 
 	"bike-map/apiHandlers"
 	"bike-map/config"
+	"bike-map/dem"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
@@ -32,6 +34,7 @@ type AppService struct {
 	tileGenerator        *MVTGeneratorSQLite // MVTGenerator
 	mvtService           *MVTMemoryStorage   // MVTCache
 	trailArchive         *TrailArchive       // TrailArchive
+	elevations           dem.Source          // ground elevations of GPX track points
 
 	// Handlers
 	mvtHandler          *apiHandlers.MVTHandler
@@ -103,10 +106,14 @@ func (a *AppService) initializeServices() error {
 		a.mvtService.SetTileRequester(a.orchestrationService)
 	}
 
+	// Elevations of uploaded GPX come from the same terrain as offline maps.
+	a.elevations = dem.Source{Client: &http.Client{}, URL: cmp.Or(a.config.Offline.DEMURL, mapterhornPlanet)}
+
 	// Initialize hook manager service
 	a.hookManagerService = NewHookManagerService(
 		a.authService,
 		a.orchestrationService,
+		a.elevations,
 	)
 
 	// Initialize handlers
@@ -188,6 +195,12 @@ func (a *AppService) SyncAllTrailsAtStartup() {
 	} else {
 		log.Println("Successfully synced all trails and generated tiles at startup")
 	}
+}
+
+// SetDEMElevationsAtStartup gives the stored GPX that predate the elevation
+// model, or whose upload could not reach it, their elevations from it.
+func (a *AppService) SetDEMElevationsAtStartup() {
+	SetDEMElevationsOfStoredTrails(context.Background(), a.app, a.elevations)
 }
 
 // Close cleans up all service resources
