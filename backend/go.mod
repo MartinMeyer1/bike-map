@@ -4,7 +4,6 @@ go 1.27.4
 
 require (
 	ganigeorgiev.com/pocketbase/pocketbase v0.43.0
-	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/paulmach/orb v0.14.0
 	modernc.org/sqlite v1.62.0
 )
@@ -40,6 +39,7 @@ require (
 	github.com/go-ole/go-ole v1.3.0 // indirect
 	github.com/go-sql-driver/mysql v1.10.0 // indirect
 	github.com/gogo/protobuf v1.3.2 // indirect
+	github.com/golang-jwt/jwt/v5 v5.4.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
 	github.com/klauspost/compress v1.18.7 // indirect

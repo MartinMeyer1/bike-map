@@ -8,8 +8,8 @@ A web app for sharing mountain bike trails with friends. Upload GPX files, rate 
 
 - **Frontend**: React (TypeScript), Vite, MapLibre GL rendering vector tiles
 - **Backend**: PocketBase (Go) for auth, data and files; the trail tiles are rendered in Go from a SQLite index
-- **Routing**: BRouter for drawing routes, restricted to editors
-- **Deployment**: one Docker image (the Go backend also serves the built frontend), Docker Compose behind Traefik, built and deployed by GitHub Actions
+- **Routing**: the public [BRouter](https://brouter.de) instance for drawing routes
+- **Deployment**: one Docker image (the Go backend also serves the built frontend), Docker Compose, HTTPS served by PocketBase itself, built and deployed by GitHub Actions
 
 ## Running locally
 

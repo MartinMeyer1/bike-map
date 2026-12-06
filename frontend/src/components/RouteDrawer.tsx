@@ -13,7 +13,6 @@ import { PathPoint } from '../types';
 import { generateGPX, parseGPXDetailed } from '../utils/gpxGenerator';
 import { haversineDistance } from '../utils/geo';
 import { ROUTE_STYLE } from '../map/mapTheme';
-import { PocketBaseService } from '../services/pocketbase';
 import { useAppContext } from '../hooks/useAppContext';
 import styles from './routeDrawer.module.css';
 
@@ -305,18 +304,12 @@ export default function RouteDrawer({ isActive, onRouteComplete, onCancel, initi
       const lonlats = `${fromPoint.lng},${fromPoint.lat}|${toPoint.lng},${toPoint.lat}`;
       
       
-      // BRouter API call with GPX format
-      const BROUTER_BASE_URL = import.meta.env.VITE_BROUTER_BASE_URL || 'http://localhost:17777';
-      const brouterUrl = `${BROUTER_BASE_URL}/brouter?lonlats=${lonlats}&profile=hiking-mountain&format=gpx`;
+      // The public brouter.de instance, called straight from the browser: it
+      // allows any origin. A request with no custom header needs no CORS
+      // preflight, which brouter.de would answer with a redirect.
+      const brouterUrl = `https://brouter.de/brouter?lonlats=${lonlats}&profile=hiking-mountain&format=gpx`;
 
-      const token = PocketBaseService.getAuthToken();
-
-      const response = await fetch(brouterUrl, {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
+      const response = await fetch(brouterUrl);
 
       // Without this check an error body is parsed as GPX, yields no track
       // points, and silently degrades to a straight line.

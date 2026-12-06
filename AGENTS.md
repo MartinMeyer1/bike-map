@@ -20,9 +20,14 @@ restates a Go default.
   `FROM scratch`: static binary, `public/`, CA certificates and `/tmp`, no
   shell (for one, run `busybox sh` with `--pid`, `--network` and
   `--volumes-from` set to the container; see the Dockerfile).
-- `docker-compose.yml` — production (Traefik, backend).
-  BRouter is proxied to brouter.de behind `/api/auth/validate` (ForwardAuth:
-  editors and admins only).
+- `docker-compose.yml` — production: the backend alone, no reverse proxy.
+  `serve <domain>` makes PocketBase listen on 80/443 with a Let's Encrypt
+  certificate (cached in `pb_data/`) and redirect HTTP to HTTPS. The admin
+  UI is at `/_/`.
+- BRouter: the frontend calls the public brouter.de directly
+  (`RouteDrawer.tsx`; it allows any origin). Keep the request free of custom
+  headers such as `Authorization`: they trigger a CORS preflight, which
+  brouter.de answers with a redirect, and routing fails.
 
 ## How a trail reaches the map
 
@@ -77,8 +82,8 @@ migration.
   in `frontend/src/types`); renaming a field of `trailProps` breaks the map.
 - Several files are not gofmt-clean; don't reformat unrelated code.
 - The `scratch` image needs the CA certificates and `/tmp` the Dockerfile
-  copies in: without them the Google login fails (`x509: certificate signed
-  by unknown authority`), requests over 16 MB fail (PocketBase buffers
+  copies in: without them the Google login and the Let's Encrypt certificate
+  fail (`x509: certificate signed by unknown authority`), requests over 16 MB fail (PocketBase buffers
   them to `/tmp`) and the backend does not start (the tile generator's SQLite
   file is in `/tmp`). No test covers either; check by hand if the Dockerfile
   changes.
@@ -114,9 +119,9 @@ if `develop` holds unreleased work.
 - Bumping Go's `go` directive means bumping `golang:` in the `Dockerfile`.
 - **Docker images** are pinned to an exact tag plus the multi-arch index
   digest (`image:tag@sha256:…`, digest from
-  `docker buildx imagetools inspect <image:tag>`), in the `Dockerfile` and
-  the compose file. Never `latest` or a bare
-  major. The exception is our own `bike-map-backend:main`, which CI builds.
+  `docker buildx imagetools inspect <image:tag>`), in the `Dockerfile`.
+  Never `latest` or a bare major. The exception is our own
+  `bike-map-backend:main` in the compose file, which CI builds.
 - **npm**: `npm update` only moves the lockfile and leaves the
   `package.json` ranges behind; bump with `npm install <pkg>@<version>` so
   the ranges say what is actually installed.

@@ -34,7 +34,6 @@ type AppService struct {
 
 	// Handlers
 	mvtHandler      *apiHandlers.MVTHandler
-	authHandler     *apiHandlers.AuthHandler
 	metaHandler     *apiHandlers.MetaHandler
 	mbtilesHandler  *apiHandlers.MBTilesHandler
 	frontendHandler *apiHandlers.FrontendHandler
@@ -121,7 +120,6 @@ func (a *AppService) initializeServices() error {
 	if a.mvtService != nil && a.orchestrationService != nil {
 		a.mvtHandler = apiHandlers.NewMVTHandler(a.mvtService)
 	}
-	a.authHandler = apiHandlers.NewAuthHandler(a.authService)
 	a.metaHandler = apiHandlers.NewMetaHandler(a.app)
 	a.frontendHandler = apiHandlers.NewFrontendHandler(a.config.Server.FrontendDir)
 
@@ -178,23 +176,11 @@ func (a *AppService) SetupRoutes(e *core.ServeEvent) {
 		a.mvtHandler.SetupRoutes(e)
 	}
 
-	if a.authHandler != nil {
-		a.authHandler.SetupRoutes(e, a.app)
-	}
-
 	if a.mbtilesHandler != nil {
 		a.mbtilesHandler.SetupRoutes(e)
 	}
 
 	a.frontendHandler.SetupRoutes(e)
-
-	// Add custom CORS handling
-	e.Router.GET("/*", func(re *core.RequestEvent) error {
-		re.Response.Header().Set("Access-Control-Allow-Origin", "*")
-		re.Response.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-		re.Response.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
-		return re.Next()
-	})
 }
 
 // SyncAllTrailsAtStartup performs initial sync of all trails to generator and generates tiles
