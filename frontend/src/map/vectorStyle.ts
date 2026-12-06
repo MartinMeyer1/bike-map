@@ -1,6 +1,8 @@
 import type { SourceSpecification, StyleSpecification } from "maplibre-gl";
 import { BaseMapDef, BaseMapId } from "./basemaps";
 import { TERRAIN, TERRAIN_DEM } from "./mapTheme";
+import { buildOfflineStyle } from "../offline/offlineStyle";
+import { getOffline } from "../offline/store";
 
 /**
  * Turns a base map into a style MapLibre can be handed.
@@ -9,7 +11,7 @@ import { TERRAIN, TERRAIN_DEM } from "./mapTheme";
  * vector one is the provider's own style document, fetched and used as it is
  * served -- the only edit made to one is the terrain block the 3D maps need, and
  * only because two of the four vector entries are the same style with and
- * without it.
+ * without it. The offline one is built from the stored archives.
  */
 
 /**
@@ -22,6 +24,15 @@ const cache = new Map<BaseMapId, StyleSpecification>();
 export async function loadBaseStyle(
   def: BaseMapDef,
 ): Promise<StyleSpecification> {
+  // Not cached: it follows whichever area is stored.
+  if (def.source.kind === "offline") {
+    const area = getOffline().area;
+    if (!area) {
+      throw new Error("No offline area is stored.");
+    }
+    return buildOfflineStyle(area);
+  }
+
   const cached = cache.get(def.id);
 
   if (cached) {

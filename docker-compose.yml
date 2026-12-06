@@ -13,8 +13,8 @@ services:
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
       - ADMIN_EMAIL=${ADMIN_EMAIL}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD}
-      # Server Configuration
-      - BASE_URL=${BASE_URL:-http://localhost:8090}
+      # Public origin of the app (trail share links)
+      - BASE_DOMAIN=${BASE_DOMAIN}
     volumes:
       - "./pb_data:/pb_data"
     restart: unless-stopped

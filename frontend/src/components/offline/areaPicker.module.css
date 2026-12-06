@@ -1,0 +1,95 @@
+/* The edge of the download, drawn where it actually is. */
+.frame {
+  position: fixed;
+  inset: 0;
+  border: 2px dashed var(--ink);
+  pointer-events: none;
+  z-index: var(--z-overlay);
+}
+
+.bar {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: var(--z-overlay);
+  width: min(420px, calc(100vw - 32px));
+  padding: 14px 16px;
+  background: var(--paper);
+  border: 1px solid var(--rule-strong);
+  box-shadow: var(--shadow-float);
+}
+
+/*
+ * Centred on the map rather than on the window. The frame above is honest about
+ * covering the whole viewport -- the panel is drawn over the map, and what is
+ * behind it is downloaded too -- but the bar is a control, and a control half
+ * under a panel is a control you cannot reach.
+ */
+.besideSidebar {
+  left: calc(50% + var(--bm-sidebar-width) / 2);
+}
+
+.readout {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.label {
+  composes: label from '../../styles/type.module.css';
+}
+
+.value {
+  composes: value from '../../styles/type.module.css';
+}
+
+/* Past the budget: the confirm is off, so the number has to say why. */
+.over {
+  color: var(--danger);
+}
+
+.hint {
+  composes: caption from '../../styles/type.module.css';
+  margin: 8px 0 12px;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.button {
+  composes: control from '../../styles/type.module.css';
+  flex: 1;
+  padding: 11px 10px;
+  border: 1px solid var(--ink-muted);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--paper-active);
+  border-color: var(--ink);
+}
+
+.primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--ink-soft);
+  border-color: var(--ink-soft);
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

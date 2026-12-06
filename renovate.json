@@ -114,6 +114,14 @@
         "github-actions"
       ],
       "groupName": "GitHub Actions"
+    },
+    {
+      "description": "The Playwright image runs the browsers the npm package drives: same version",
+      "matchPackageNames": [
+        "@playwright/test",
+        "mcr.microsoft.com/playwright"
+      ],
+      "groupName": "Playwright"
     }
   ],
   "customManagers": [
@@ -128,6 +136,17 @@
       ],
       "depNameTemplate": "golang.org/x/vuln",
       "datasourceTemplate": "go"
+    },
+    {
+      "description": "Playwright image of the local E2E script (npm run e2e:docker)",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^frontend/package\\.json$/"
+      ],
+      "matchStrings": [
+        "(?<depName>mcr\\.microsoft\\.com/playwright):(?<currentValue>v[0-9.]+-noble)@(?<currentDigest>sha256:[a-f0-9]+)"
+      ],
+      "datasourceTemplate": "docker"
     }
   ]
 }

@@ -378,7 +378,19 @@ func (g *MVTGeneratorSQLite) ClearAllTrails(ctx context.Context) error {
 // GetTrailTiles returns every tile, from min to max zoom, that the trail
 // crosses, sorted by z, x, y.
 func (g *MVTGeneratorSQLite) GetTrailTiles(ctx context.Context, trailID string) ([]entities.TileCoordinates, error) {
-	rows, err := g.db.QueryContext(ctx, `SELECT qk FROM trail_tiles WHERE trail_id = ?`, trailID)
+	return g.tilesOf(ctx, `SELECT qk FROM trail_tiles WHERE trail_id = ?`, trailID)
+}
+
+// AllTiles returns every tile, from min to max zoom, that some trail
+// crosses, sorted by z, x, y.
+func (g *MVTGeneratorSQLite) AllTiles(ctx context.Context) ([]entities.TileCoordinates, error) {
+	return g.tilesOf(ctx, `SELECT DISTINCT qk FROM trail_tiles`)
+}
+
+// tilesOf expands the z12 quadkeys a query returns to their tiles at every
+// served zoom.
+func (g *MVTGeneratorSQLite) tilesOf(ctx context.Context, query string, args ...any) ([]entities.TileCoordinates, error) {
+	rows, err := g.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get tiles for trail: %w", err)
 	}

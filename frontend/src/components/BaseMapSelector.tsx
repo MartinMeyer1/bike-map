@@ -6,9 +6,14 @@ import styles from './mapControls.module.css';
 interface BaseMapSelectorProps {
   activeBaseMap: BaseMapId;
   onSelect: (id: BaseMapId) => void;
+  onOpenOffline: () => void;
 }
 
-export const BaseMapSelector: React.FC<BaseMapSelectorProps> = ({ activeBaseMap, onSelect }) => {
+export const BaseMapSelector: React.FC<BaseMapSelectorProps> = ({
+  activeBaseMap,
+  onSelect,
+  onOpenOffline,
+}) => {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -41,6 +46,7 @@ export const BaseMapSelector: React.FC<BaseMapSelectorProps> = ({ activeBaseMap,
         onClose={() => setIsOpen(false)}
         activeBaseMap={activeBaseMap}
         onSelect={onSelect}
+        onOpenOffline={onOpenOffline}
       />
     </>
   );

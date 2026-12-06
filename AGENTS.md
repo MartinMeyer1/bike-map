@@ -12,6 +12,9 @@ restates a Go default.
   comments in SQLite under `pb_data/`.
 - `backend/services/mvt_generator_sqlite.go` — the tile index and the tile
   rendering, in Go (`paulmach/orb`) over a SQLite file.
+- `backend/pmtiles/` — our own small PMTiles v3 reader/writer: extracts an
+  area of a remote planet archive for offline maps (not `go-pmtiles`, which
+  pulls in the cloud SDKs).
 - `frontend/` — React + TypeScript + Vite, MapLibre GL. Reads trails **only
   from vector tiles**; there is no "list trails" API call.
 - `Dockerfile` — the one production image: builds the frontend and the
@@ -44,7 +47,8 @@ restates a Go default.
    (`TestServedZoomsMatchTheFrontendSource`).
 4. `services/mvt_cache_memory.go` caches tiles; one worker goroutine
    regenerates them (priority queue for HTTP misses, background queue for
-   invalidations). An in-memory MBTiles backup is snapshotted to disk.
+   invalidations). Once both queues settle (30 s), the trail archive is
+   rebuilt if a trail changed (see Offline maps).
 5. `GET /api/tiles/{z}/{x}/{y}.mvt` serves from the cache. The frontend busts
    its own cache with a `?cache=` version after edits.
 
@@ -53,6 +57,29 @@ schema is recreated at every startup and `SyncAllTrails` refills it from
 PocketBase. So schema or tolerance changes ship by just deploying. The
 backend refuses to start if the file cannot be opened: running without it
 would serve an empty map.
+
+## Offline maps
+
+Design and decisions: `docs/offline-maps.md`. `GET
+/api/offline/{osm|dem}.pmtiles?bbox=…` (signed-in users) extracts the area
+from the Protomaps daily build (base map, z0–15) or Mapterhorn's global
+`planet.pmtiles` (terrain, z0–12) and **streams** it: nothing is written to
+disk. Its size is known before any tile is downloaded (`Content-Length`).
+The limits in `services/offline.go` (tiles and bytes per extract, extracts
+at once, one per user, hourly quota, timeout) keep users from overloading
+the server; they are in memory, reset at restart.
+
+`GET /api/offline/trails.pmtiles` (public) is every trail tile of the world
+in one file (`services/trail_archive.go`), rendered from the generator
+(not the cache: the background queue drops tiles when full), held in
+memory, rebuilt when a trail changed and generation settles; 503 until the
+first build after startup. ETag + `no-cache`: a client checks its copy for
+free (304).
+
+The frontend side (`frontend/src/offline/`, `src/sw.ts`) is described in the
+design note: app shell cached by the service worker, archives in OPFS read
+through a MapLibre `offline://` protocol. WebKit in Playwright has OPFS only
+in a context with a profile on disk (`e2e/app.ts`).
 
 ## Domain rules
 
@@ -113,7 +140,7 @@ if `develop` holds unreleased work.
   `frontend/package.json`) alongside it.
 - **SQLite**: PocketBase pins an exact `modernc.org/sqlite` (and the
   `modernc.org/libc` that sqlite build needs). Our `go.mod` requires sqlite
-  directly (MBTiles backup), so keep it at **the version PocketBase's
+  directly (the tile generator), so keep it at **the version PocketBase's
   `go.mod` requires**, never just "latest"; a mismatched sqlite/libc pair
   can build and still break at runtime. Same for `modernc.org/libc`.
 - Bumping Go's `go` directive means bumping `golang:` in the `Dockerfile`.
@@ -139,10 +166,24 @@ cd frontend && npm install && npm run dev        # Vite on :3000 (copy .env.exam
 
 ```sh
 cd backend && go test -race ./...                    # unit, tile + PocketBase API tests, no Docker (~2 min with -race)
-cd frontend && npm test && npm run lint && npx tsc --noEmit
+cd frontend && npm test && npm run lint && npx tsc --noEmit && npx tsc -p tsconfig.node.json --noEmit
+cd frontend && npm run e2e:docker                    # end-to-end, in the Playwright image (needs Go and Docker)
 ```
 
-CI (`.github/workflows/test.yml`) runs all of the above on pushes and PRs to
+End-to-end tests (`frontend/e2e/*.e2e.ts`, Playwright) run the production
+build served by the real backend (`e2e/backend.sh`: fresh database, port
+18092) as a desktop, an Android phone (Chromium) and an iPhone (WebKit,
+Safari's engine). `npm run e2e:docker` runs them in the same image as CI,
+browsers included; `npm run e2e` runs them with locally installed browsers
+(`npx playwright install`). The image tag follows `@playwright/test`
+(Renovate groups them). Emulation does not cover the real Safari toolbar,
+notches, system bars, installing, or Safari's storage eviction. Before a
+release that touches offline maps, on a real iPhone: add the app to the
+Home Screen, download an area, switch to airplane mode, relaunch it, and
+check the map, the trails and that no control sits under the notch, the
+home indicator or Safari's toolbar.
+
+CI (`.github/workflows/test.yml`) runs all of the above, end-to-end included, on pushes and PRs to
 `main` and `develop`. `.github/workflows/vulnerabilities.yml` scans
 dependencies (`govulncheck`, `npm audit`) on the same events and every night
 on `main`; it fails only when a fix exists (and, for Go, the code reaches the
@@ -166,10 +207,54 @@ Where things are tested:
   frontend (deep links, assets, the API not swallowed by the SPA fallback)
   and tiles (empty ones must be browser-cacheable too: MapLibre re-requests
   the z12 tile at every zoom past it).
+- `backend/pmtiles/extract_test.go` — the extract holds exactly the bbox's
+  tiles (leaf directories, shared contents), reads archives written by
+  go-pmtiles, refuses too large areas before downloading tiles, hosts
+  ignoring `Range`, and archives replaced mid-extract.
+- `backend/pmtiles/edge_test.go` — what could crash or overload: a real
+  Protomaps extract, empty areas, world edges, malformed bboxes, the world
+  at z15, broken upstreams, clients leaving mid-download, fuzzing
+  (`go test -fuzz=FuzzRead ./pmtiles/`, `-fuzz=FuzzPlan`).
+- `backend/apiHandlers/offline_test.go` — who may extract, the status of
+  each refusal, the anti-spam limits (also under `-race`), stalled sources,
+  the trail archive's ETag/304/Range.
+- `backend/services/trail_archive_test.go` — the trail archive is exactly
+  the served tiles; a deleted trail leaves no ghost in it.
 - `backend/utils/gpx_test.go` — GPX parsing, plus a fuzz test
   (`go test -fuzz=FuzzParseGPXFile ./utils/`).
 - `frontend/src/**/*.test.ts` — Vitest: GPX round trip, tile feature
   conversion, geo helpers, `canEditTrail`.
+- `frontend/e2e/offline-boot.e2e.ts` — the app opens with no network once
+  visited (service worker `src/sw.ts`; the build lists its files in it),
+  and keeps the rider signed in; a session the server refuses still ends.
+- `frontend/e2e/offline-area.e2e.ts` — a downloaded area draws base map,
+  contours and its fonts and sprites (from Protomaps, stored with the area)
+  with no network, opened later offline: picker, extract, OPFS, style.
+  Removing an area updates the storage figure at once. The Offline base
+  map is greyed out until an area is stored, and goes with it. The
+  backend extracts from `e2e/upstream.mjs`, which serves small real
+  archives (`OFFLINE_OSM_URL`, `OFFLINE_DEM_URL`), never the planet ones.
+- `frontend/e2e/offline-trails.e2e.ts` — a trail added after the download
+  reaches the phone at its next launch online and draws offline; a launch
+  with nothing changed gets a 304. Slow (~1.5 min): it waits for the server
+  to rebuild its trail archive (30 s after changes settle), twice.
+- `frontend/e2e/offline-refusals.e2e.ts` — the server's refusals (422,
+  429, 503, 502) are shown and store nothing, a cancelled download leaves
+  no file, signed-out riders are told to sign in. Refusals are faked with
+  routes, which Playwright's WebKit does not apply to worker requests: those
+  run in Chromium only.
+- `frontend/e2e/layout.e2e.ts` — on a small phone and a phone in
+  landscape, the map controls, the offline dialog and the area picker are
+  on screen and nothing covers them.
+- `frontend/e2e/install.e2e.ts` — the app is installable (manifest, icon,
+  both offline); iPhone riders in a Safari tab are told to add it to the
+  Home Screen.
+- `frontend/e2e/screens.e2e.ts` — the offline dialog and area picker per
+  device against reference images (map hidden, storage masked). Made in
+  the Playwright image; after a deliberate UI change, refresh them with
+  `npm run e2e:docker -- --update-snapshots` and review the images.
+- `frontend/src/offline/size.test.ts` — the area picker counts tiles as the
+  server does.
 
 Conventions: for a bug, write the failing test first, watch it fail, then
 fix. Every test gets a comment saying what it guarantees. Test what carries

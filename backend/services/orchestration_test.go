@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -218,5 +219,29 @@ func TestMergeTilesDeduplicatesAndKeepsOrder(t *testing.T) {
 	}
 	if got := mergeTiles(nil, nil); len(got) != 0 {
 		t.Errorf("mergeTiles(nil, nil) = %v, want empty", got)
+	}
+}
+
+// staleArchive records whether the trail archive was told to rebuild.
+type staleArchive struct{ invalidated atomic.Bool }
+
+func (a *staleArchive) Invalidate()                    { a.invalidated.Store(true) }
+func (a *staleArchive) Snapshot(context.Context) error { return nil }
+
+// TestTrailChangesMakeTheOfflineArchiveStale guarantees an edit reaches the
+// offline file: whatever invalidates a trail's tiles also marks the archive
+// for rebuild, so a deleted trail does not live on offline.
+func TestTrailChangesMakeTheOfflineArchiveStale(t *testing.T) {
+	gen := newFakeGenerator()
+	gen.put("gone", tileA)
+	archive := &staleArchive{}
+	o := NewOrchestrationService(gen, nil, NewMVTService(), archive, SnapshotConfig{})
+	t.Cleanup(o.Stop)
+
+	if err := o.HandleTrailDeleted(context.Background(), "gone"); err != nil {
+		t.Fatal(err)
+	}
+	if !archive.invalidated.Load() {
+		t.Error("deleting a trail left the offline archive as it was")
 	}
 }

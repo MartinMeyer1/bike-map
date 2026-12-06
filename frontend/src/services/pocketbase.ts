@@ -20,9 +20,13 @@ if (pb.authStore.isValid) {
   // Trigger a test API call to verify the token is still valid
   pb.collection("users")
     .authRefresh()
-    .catch(() => {
-      // Token is invalid, clear it
-      pb.authStore.clear();
+    .catch((error: { status?: number }) => {
+      // Only the server ending the session signs out (the SDK itself clears
+      // on a 401): with no network (status 0) the rider stays signed in, as
+      // the offline maps need.
+      if ([401, 403, 404].includes(error.status ?? 0)) {
+        pb.authStore.clear();
+      }
     });
 }
 
@@ -56,6 +60,11 @@ export class PocketBaseService {
       avatar: pb.authStore.model.avatar,
       role: pb.authStore.model.role,
     };
+  }
+
+  /** The signed-in user's token, for requests made outside the SDK. */
+  static authToken(): string {
+    return pb.authStore.token;
   }
 
   static isAuthenticated(): boolean {

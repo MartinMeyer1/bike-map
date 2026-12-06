@@ -27,7 +27,6 @@ type TileRequest struct {
 // SnapshotConfig holds snapshot behavior configuration
 type SnapshotConfig struct {
 	stableSeconds int
-	snapshotDir   string
 }
 
 // OrchestrationService handles synchronization between PocketBase, MVTGenerator, and MVTCache
@@ -35,7 +34,7 @@ type SnapshotConfig struct {
 type OrchestrationService struct {
 	mvtGenerator      interfaces.MVTGenerator
 	cache             interfaces.MVTCache
-	backup            interfaces.MVTBackup
+	archive           interfaces.TrailArchive
 	engagementService interfaces.Engagement
 
 	// Tile generation queues
@@ -55,13 +54,13 @@ func NewOrchestrationService(
 	mvtGenerator interfaces.MVTGenerator,
 	engagementService interfaces.Engagement,
 	cache interfaces.MVTCache,
-	backup interfaces.MVTBackup,
+	archive interfaces.TrailArchive,
 	cfg SnapshotConfig,
 ) *OrchestrationService {
 	o := &OrchestrationService{
 		mvtGenerator:         mvtGenerator,
 		cache:                cache,
-		backup:               backup,
+		archive:              archive,
 		engagementService:    engagementService,
 		priorityQueue:        make(chan TileRequest, 100000),
 		backgroundQueue:      make(chan entities.TileCoordinates, 1000000),
@@ -75,8 +74,8 @@ func NewOrchestrationService(
 	o.wg.Add(1)
 	go o.tileWorker()
 
-	// Always start queue monitor if backup available
-	if backup != nil {
+	// The monitor rebuilds the trail archive once generation settles
+	if archive != nil {
 		o.wg.Add(1)
 		go o.queueMonitor()
 	}
@@ -145,12 +144,6 @@ func (o *OrchestrationService) processBackgroundTile(coords entities.TileCoordin
 	if err := o.cache.StoreTile(coords, data); err != nil {
 		log.Printf("Failed to store background tile in cache: %v", err)
 	}
-
-	if o.backup != nil {
-		if err := o.backup.StoreTile(coords, data); err != nil {
-			log.Printf("Failed to store tile in backup: %v", err)
-		}
-	}
 }
 
 // RequestTile requests priority generation of a tile, blocking until complete or timeout
@@ -218,7 +211,7 @@ func (o *OrchestrationService) checkAndSnapshot(lastSnapshotTime *time.Time) {
 			if emptyDuration >= requiredDuration {
 				// Stable and empty - trigger snapshot
 				if lastSnapshotTime.IsZero() || now.Sub(*lastSnapshotTime) > requiredDuration {
-					if err := o.backup.Snapshot(); err != nil {
+					if err := o.archive.Snapshot(context.Background()); err != nil {
 						log.Printf("ERROR: Snapshot failed: %v", err)
 					}
 					*lastSnapshotTime = now
@@ -395,6 +388,9 @@ func (s *OrchestrationService) invalidateAndQueueTiles(tiles []entities.TileCoor
 	// Invalidate in cache
 	if err := s.cache.InvalidateTiles(tiles); err != nil {
 		log.Printf("Failed to invalidate tiles: %v", err)
+	}
+	if s.archive != nil {
+		s.archive.Invalidate()
 	}
 
 	// Queue for background generation

@@ -8,19 +8,27 @@
     "build": "tsc && vite build",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "e2e:build": "VITE_E2E=1 npm run build && cd ../backend && CGO_ENABLED=0 go build -o ../frontend/e2e/.bin/bikemap .",
+    "e2e": "npm run e2e:build && playwright test",
+    "e2e:docker": "npm run e2e:build && docker run --rm --init --network host --user $(id -u):$(id -g) -e HOME=/tmp -v \"$PWD/..:/repo\" -w /repo/frontend mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5 npx playwright test"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.0",
     "@fontsource/ibm-plex-sans": "^5.3.0",
+    "@protomaps/basemaps": "^5.7.2",
     "@tanstack/react-virtual": "^3.14.32",
+    "maplibre-contour": "^0.2.0",
     "maplibre-gl": "^6.21.0",
+    "pmtiles": "^4.5.0",
     "pocketbase": "^0.29.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@typescript-eslint/eslint-plugin": "^8.74.0",

@@ -5,8 +5,11 @@ import { MapBounds, MVTTrail } from '../types';
 import { MapContext } from '../map/MapContext';
 import { useMap } from '../map/useMap';
 import { loadBaseStyle } from '../map/vectorStyle';
-import { BASE_MAPS, BaseMapId, MAX_ZOOM } from '../map/basemaps';
+import { BASE_MAPS, BaseMapId, DEFAULT_BASE_MAP, MAX_ZOOM } from '../map/basemaps';
 import { registerEndpointImages } from '../map/markerImages';
+import { AreaPicker } from './offline/AreaPicker';
+import { registerOfflineTiles } from '../offline/tiles';
+import { getOffline } from '../offline/store';
 import { configureMapWorker } from '../map/worker';
 import { isWebGL2Available } from '../map/webgl';
 import { clampInset, hasLeftInset, readSidebarWidth } from '../map/insets';
@@ -49,6 +52,19 @@ interface MapProps {
    * open rather than under the panel.
    */
   hasSidebar?: boolean;
+  /**
+   * The rider is framing an area to download. The picker reads the live
+   * camera, so it lives in here rather than beside the map.
+   */
+  areaPicking?: boolean;
+  onAreaPicked?: (bbox: string) => void;
+  onAreaPickCancel?: () => void;
+}
+
+/** The stored area, where the offline map has something to draw. */
+function storedAreaBounds(): [number, number, number, number] | null {
+  const area = getOffline().area;
+  return area ? (area.bbox.split(',').map(Number) as [number, number, number, number]) : null;
 }
 
 /** Pans and zooms to an explicit bounding box, e.g. from a shared link. */
@@ -168,8 +184,11 @@ function Map({
   onRouteComplete,
   onDrawingCancel,
   initialGpxContent,
-  activeBaseMap = 'swisstopo-raster',
+  activeBaseMap = DEFAULT_BASE_MAP,
   hasSidebar = false,
+  areaPicking = false,
+  onAreaPicked,
+  onAreaPickCancel,
   userLocation,
   showUserLocation = false,
   userHeading,
@@ -237,12 +256,18 @@ function Map({
     // Before the first Map: MapLibre cannot resolve its own worker under a
     // bundler, and without it every vector tile hangs unreported.
     configureMapWorker();
+    registerOfflineTiles();
+
+    // The offline map opens on the stored area: elsewhere it is blank.
+    const offlineBounds =
+      initialBaseMapRef.current === 'osm-offline' ? storedAreaBounds() : null;
 
     const instance = new MapLibreMap({
       container,
       style: initialStyle,
       center: INITIAL_CENTER,
       zoom: INITIAL_ZOOM,
+      ...(offlineBounds && { bounds: offlineBounds }),
       maxZoom: MAX_ZOOM,
       // Leaflet could not rotate or tilt, and there is no compass control here
       // to undo either, so a stray two-finger twist would leave the map askew
@@ -264,6 +289,11 @@ function Map({
     });
 
     instance.touchZoomRotate.disableRotation();
+
+    if (import.meta.env.VITE_E2E) {
+      // Lets end-to-end tests read and move the map (frontend/e2e/app.ts).
+      (window as unknown as { __map: MapLibreMap }).__map = instance;
+    }
 
     let cancelled = false;
 
@@ -309,6 +339,15 @@ function Map({
         }
 
         map.setStyle(style, { diff: false });
+
+        const offlineBounds = activeBaseMap === 'osm-offline' ? storedAreaBounds() : null;
+        if (offlineBounds) {
+          const [west, south, east, north] = offlineBounds;
+          const { lng, lat } = map.getCenter();
+          if (lng < west || lng > east || lat < south || lat > north) {
+            map.fitBounds(offlineBounds, { duration: 0 });
+          }
+        }
 
         map.once('style.load', () => {
           if (cancelled) {
@@ -362,6 +401,16 @@ function Map({
 
           <FitBoundsHandler fitBoundsTarget={fitBoundsTarget} />
 
+          {/* Reads the camera and draws over it; owns no source or layer, so
+              it sits outside the subtree a style swap remounts. */}
+          {areaPicking && (
+            <AreaPicker
+              hasSidebar={hasSidebar}
+              onConfirm={(bbox) => onAreaPicked?.(bbox)}
+              onCancel={() => onAreaPickCancel?.()}
+            />
+          )}
+
           <SelectedTrailHandler
             selectedTrail={selectedTrail}
             trailFocusRequest={trailFocusRequest}
@@ -381,6 +430,7 @@ function Map({
                   onTrailClick={onTrailClick}
                   onTrailsLoaded={onTrailsLoaded}
                   refreshTrigger={refreshTrigger}
+                  offline={activeBaseMap === 'osm-offline'}
                 />
               )}
 
