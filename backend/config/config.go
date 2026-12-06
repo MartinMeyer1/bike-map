@@ -8,9 +8,17 @@ import (
 
 // Config holds all application configuration
 type Config struct {
-	Server ServerConfig
-	OAuth  OAuthConfig
-	Admin  AdminConfig
+	Server  ServerConfig
+	OAuth   OAuthConfig
+	Admin   AdminConfig
+	Offline OfflineConfig
+}
+
+// OfflineConfig replaces the planet archives offline maps are extracted
+// from (a mirror, or test archives); empty means the public ones.
+type OfflineConfig struct {
+	OSMURL string
+	DEMURL string
 }
 
 // ServerConfig holds server-related configuration
@@ -54,6 +62,10 @@ func Load() *Config {
 		Admin: AdminConfig{
 			Email:    getEnv("ADMIN_EMAIL", ""),
 			Password: getEnv("ADMIN_PASSWORD", ""),
+		},
+		Offline: OfflineConfig{
+			OSMURL: os.Getenv("OFFLINE_OSM_URL"),
+			DEMURL: os.Getenv("OFFLINE_DEM_URL"),
 		},
 	}
 }

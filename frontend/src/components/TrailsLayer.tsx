@@ -9,6 +9,8 @@ import type {
 import { MVTTrail, MVTTrailProperties } from "../types";
 import { useMap } from "../map/useMap";
 import { API_BASE_URL } from "../utils/apiBaseUrl";
+import { tileUrl as offlineTileUrl } from "../offline/tiles";
+import { useOffline } from "../offline/store";
 import { getLevelColor } from "../utils/colors";
 import {
   LAYER_ENDPOINTS,
@@ -147,8 +149,15 @@ function endpointSizeExpression(): ExpressionSpecification {
   ]);
 }
 
-function tileUrl(cacheVersion: string): string {
-  return `${API_BASE_URL}/api/tiles/{z}/{x}/{y}.mvt?cache=${cacheVersion}`;
+/**
+ * Offline, the same tiles come out of the stored trail archive, which holds
+ * the server's tiles as they are: nothing below this changes but where the
+ * bytes come from.
+ */
+function tileUrl(cacheVersion: string, offlineFile: string | null): string {
+  return offlineFile
+    ? offlineTileUrl(offlineFile)
+    : `${API_BASE_URL}/api/tiles/{z}/{x}/{y}.mvt?cache=${cacheVersion}`;
 }
 
 function newCacheVersion(): string {
@@ -195,6 +204,11 @@ export function TrailsLayer({
   const map = useMap();
   const selectedId = selectedTrail?.id ?? null;
 
+  // Offline mode changes the base map, a setStyle that remounts this anyway;
+  // the source is rebuilt on it regardless, and when the trails are updated.
+  const offline = useOffline();
+  const offlineFile = offline.mode && offline.area ? (offline.trails?.file ?? null) : null;
+
   // Source and layers. Declared first so that on mount they exist before every
   // effect below runs, and on unmount they are torn down before those effects
   // clean up -- which is why the cleanups that touch the source check it is
@@ -202,7 +216,7 @@ export function TrailsLayer({
   useEffect(() => {
     map.addSource(SOURCE_TRAILS, {
       type: "vector",
-      tiles: [tileUrl(cacheVersion)],
+      tiles: [tileUrl(cacheVersion, offlineFile)],
       minzoom: SOURCE_MIN_ZOOM,
       maxzoom: SOURCE_MAX_ZOOM,
       // Promotes the trail's own text id to the feature id, which is what makes
@@ -286,7 +300,7 @@ export function TrailsLayer({
         map.removeSource(SOURCE_TRAILS);
       }
     };
-  }, [map]);
+  }, [map, offlineFile]);
 
   // Selection: the feature's own state, re-asserted whenever the source
   // reloads, and cleared on the way out.
@@ -443,8 +457,8 @@ export function TrailsLayer({
     }
 
     cacheVersion = newCacheVersion();
-    source.setTiles([tileUrl(cacheVersion)]);
-  }, [map, refreshTrigger]);
+    source.setTiles([tileUrl(cacheVersion, offlineFile)]);
+  }, [map, refreshTrigger, offlineFile]);
 
   return null;
 }

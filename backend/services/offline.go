@@ -1,6 +1,7 @@
 package services
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"bike-map/apiHandlers"
+	"bike-map/config"
 	"bike-map/pmtiles"
 )
 
@@ -29,11 +31,19 @@ var offlineLimits = apiHandlers.OfflineLimits{
 	Timeout: 10 * time.Minute,
 }
 
-func offlineSources(client *http.Client) map[string]apiHandlers.OfflineSource {
-	return map[string]apiHandlers.OfflineSource{
-		"osm": protomapsSource(client, protomapsBuildList, protomapsBuilds),
-		"dem": func(context.Context) (string, error) { return mapterhornPlanet, nil },
+func offlineSources(client *http.Client, cfg config.OfflineConfig) map[string]apiHandlers.OfflineSource {
+	osm := protomapsSource(client, protomapsBuildList, protomapsBuilds)
+	if cfg.OSMURL != "" {
+		osm = fixedSource(cfg.OSMURL)
 	}
+	return map[string]apiHandlers.OfflineSource{
+		"osm": osm,
+		"dem": fixedSource(cmp.Or(cfg.DEMURL, mapterhornPlanet)),
+	}
+}
+
+func fixedSource(url string) apiHandlers.OfflineSource {
+	return func(context.Context) (string, error) { return url, nil }
 }
 
 // protomapsSource resolves the newest Protomaps daily build. Builds are

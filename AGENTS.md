@@ -74,7 +74,12 @@ in one file (`services/trail_archive.go`), rendered from the generator
 (not the cache: the background queue drops tiles when full), held in
 memory, rebuilt when a trail changed and generation settles; 503 until the
 first build after startup. ETag + `no-cache`: a client checks its copy for
-free (304) and resumes with `Range`.
+free (304).
+
+The frontend side (`frontend/src/offline/`, `src/sw.ts`) is described in the
+design note: app shell cached by the service worker, archives in OPFS read
+through a MapLibre `offline://` protocol. WebKit in Playwright has OPFS only
+in a context with a profile on disk (`e2e/app.ts`).
 
 ## Domain rules
 
@@ -167,7 +172,7 @@ cd frontend && npm run e2e:docker                    # end-to-end, in the Playwr
 
 End-to-end tests (`frontend/e2e/*.e2e.ts`, Playwright) run the production
 build served by the real backend (`e2e/backend.sh`: fresh database, port
-8092) as a desktop, an Android phone (Chromium) and an iPhone (WebKit,
+18092) as a desktop, an Android phone (Chromium) and an iPhone (WebKit,
 Safari's engine). `npm run e2e:docker` runs them in the same image as CI,
 browsers included; `npm run e2e` runs them with locally installed browsers
 (`npx playwright install`). The image tag follows `@playwright/test`
@@ -217,6 +222,12 @@ Where things are tested:
   conversion, geo helpers, `canEditTrail`.
 - `frontend/e2e/offline-boot.e2e.ts` — the app opens with no network once
   visited (service worker `src/sw.ts`; the build lists its files in it).
+- `frontend/e2e/offline-area.e2e.ts` — a downloaded area draws base map and
+  contours with no network: picker, extract, OPFS, offline style. The
+  backend extracts from `e2e/upstream.mjs`, which serves small real
+  archives (`OFFLINE_OSM_URL`, `OFFLINE_DEM_URL`), never the planet ones.
+- `frontend/src/offline/size.test.ts` — the area picker counts tiles as the
+  server does.
 
 Conventions: for a bug, write the failing test first, watch it fail, then
 fix. Every test gets a comment saying what it guarantees. Test what carries

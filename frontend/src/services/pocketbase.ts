@@ -58,6 +58,11 @@ export class PocketBaseService {
     };
   }
 
+  /** The signed-in user's token, for requests made outside the SDK. */
+  static authToken(): string {
+    return pb.authStore.token;
+  }
+
   static isAuthenticated(): boolean {
     return pb.authStore.isValid;
   }

@@ -74,20 +74,39 @@ choose, and a cheap freshness check.
   been idle 30 s (500 trails: 90 ms). Replaces the old MBTiles backup,
   which nothing read.
 - Served with an ETag and `Cache-Control: no-cache`: the client revalidates
-  (304 when current) and resumes downloads with `Range`.
+  (304 when current); `Range` is supported, not used by the client yet.
 
-## Client (to do)
+## Client
 
-- PWA: the app shell is precached, else nothing opens offline.
-- The three archives are stored in OPFS; the service worker answers
-  `/_offline/{osm,dem,trails}/{z}/{x}/{y}` by reading them by range
-  (reuse of the earlier `feature/offline-mode` stash).
-- Trails: the world file, refreshed when its ETag changes.
-- Offline style: Protomaps layers, hillshade and contours
-  (`maplibre-contour`) from the terrain archive; glyphs and sprites served
-  by us.
-- `navigator.storage.persist()`; attribution "Protomaps © OpenStreetMap",
-  "© Mapterhorn".
+- **Opens offline.** A service worker (`src/sw.ts`) keeps the app shell,
+  glyphs and sprites (`public/basemaps-assets`), cache first; the build
+  writes the file list and a content version into it (`precache` in
+  `vite.config.ts`). A deploy installs a new worker; the app updates at the
+  next launch.
+- **Storage.** The archives are files of the origin private file system
+  (OPFS), written by a worker (`offline/download.worker.ts`): Safari writes
+  OPFS files only through a sync access handle, which exists in workers
+  only. Each download is a new file name, so a map never reads half a file;
+  the state (`offline/store.ts`, localStorage) points to the current files
+  and leftovers are deleted. `navigator.storage.persist()` before
+  downloading.
+- **Tiles.** MapLibre reads `offline://<file>/{z}/{x}/{y}` through a
+  protocol handler on the page (`offline/tiles.ts`, the `pmtiles` library
+  over the OPFS file), not through the service worker: MapLibre fetches
+  tiles from its own workers, and whether a service worker sees those
+  requests differs between browsers.
+- **Style** (`offline/offlineStyle.ts`): Protomaps layers, hillshade, and
+  contours traced by `maplibre-contour` from the terrain archive, on the
+  page's thread (its worker cannot reach the protocol), `sparse` so tiles at
+  the edge of the area still get contours. Attribution "Protomaps ©
+  OpenStreetMap, © Mapterhorn".
+- **Area.** The view is the area; the picker counts tiles as the server
+  does and refuses what it would refuse (`offline/size.ts`). Base map, then
+  terrain (one extract per rider at a time), then the trails.
+- **Trails.** The world file; at launch with network it is revalidated
+  (304 when unchanged), else re-downloaded whole.
+- **Offline mode** draws the stored area and trails only; it turns on at
+  launch when there is no network and an area is stored.
 
 ## Not kept from `feature/offline-mode`
 

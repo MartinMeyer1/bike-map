@@ -12,7 +12,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
-    baseURL: 'http://127.0.0.1:8092',
+    baseURL: 'http://127.0.0.1:18092',
     trace: 'retain-on-failure',
   },
   projects: [
@@ -21,10 +21,17 @@ export default defineConfig({
     // WebKit, Safari's engine: where iPhones differ.
     { name: 'iphone', use: devices['iPhone 15'] },
   ],
-  webServer: {
-    command: 'sh e2e/backend.sh',
-    url: 'http://127.0.0.1:8092/api/health',
-    reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      command: 'node e2e/upstream.mjs',
+      url: 'http://127.0.0.1:18091/osm.pmtiles',
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      command: 'sh e2e/backend.sh',
+      url: 'http://127.0.0.1:18092/api/health',
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+  ],
 });

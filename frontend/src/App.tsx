@@ -7,6 +7,10 @@ import { MobileSheet } from './components/MobileSheet';
 import { LocationControls, LocationMarkerRef } from './components/LocationMarker';
 import { BaseMapSelector } from './components/BaseMapSelector';
 import { BaseMapId, normalizeBaseMapId } from './map/basemaps';
+import { setOffline, useOffline } from './offline/store';
+import { OfflineModal } from './components/offline/OfflineModal';
+import { getArea } from './offline/jobs';
+import { PocketBaseService } from './services/pocketbase';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ToastStack, Notice, ToastVariant } from './components/ui';
 import { AppProvider } from './context/AppContext';
@@ -27,6 +31,23 @@ const AppContent: React.FC = () => {
   const [activeBaseMap, setActiveBaseMap] = useState<BaseMapId>(() =>
     normalizeBaseMapId(localStorage.getItem('bikemap-basemap'))
   );
+  const { mode: offlineMode, area: offlineArea } = useOffline();
+
+  /*
+   * Offline mode is a mode, not a seventh entry in the picker: it decides where
+   * every tile on the screen comes from. The chosen base map is kept untouched
+   * underneath it so that switching offline mode off puts the reader back on
+   * the map they were using.
+   */
+  const baseMap: BaseMapId = offlineMode && offlineArea ? 'osm-offline' : activeBaseMap;
+
+  /*
+   * Choosing an area needs the map, which the dialog is sitting on top of, so
+   * the two take turns: the dialog stands down, the picker frames against the
+   * live camera, and the confirmed view brings the dialog back with it.
+   */
+  const [isOfflineOpen, setIsOfflineOpen] = useState(false);
+  const [areaPicking, setAreaPicking] = useState(false);
   const locationMarkerRef = useRef<LocationMarkerRef>(null);
   const locationRequestPendingRef = useRef(false);
 
@@ -138,6 +159,9 @@ const AppContent: React.FC = () => {
   }, [dismissNotice]);
 
   const handleSelectBaseMap = useCallback((id: BaseMapId) => {
+    // Every map in the picker needs the network, so choosing one is also how
+    // the reader leaves offline mode.
+    setOffline({ mode: false });
     setActiveBaseMap(id);
     localStorage.setItem('bikemap-basemap', id);
   }, []);
@@ -233,8 +257,18 @@ const AppContent: React.FC = () => {
           showUserLocation={!!userLocation}
           userHeading={userHeading}
           locationMarkerRef={locationMarkerRef}
-          activeBaseMap={activeBaseMap}
+          activeBaseMap={baseMap}
           hasSidebar={hasSidebar}
+          areaPicking={areaPicking}
+          onAreaPicked={(bbox) => {
+            setAreaPicking(false);
+            void getArea(bbox, PocketBaseService.authToken());
+            setIsOfflineOpen(true);
+          }}
+          onAreaPickCancel={() => {
+            setAreaPicking(false);
+            setIsOfflineOpen(true);
+          }}
         />
       </div>
 
@@ -291,8 +325,9 @@ const AppContent: React.FC = () => {
             locationError={locationError?.message}
           />
           <BaseMapSelector
-            activeBaseMap={activeBaseMap}
+            activeBaseMap={baseMap}
             onSelect={handleSelectBaseMap}
+            onOpenOffline={() => setIsOfflineOpen(true)}
           />
         </>
       )}
@@ -318,6 +353,15 @@ const AppContent: React.FC = () => {
         onTrailDeleted={handleTrailDeleted}
         onStartDrawing={handleEditStartDrawing}
         drawnGpxContent={getGpxContent('edit')}
+      />
+
+      <OfflineModal
+        isOpen={isOfflineOpen && !areaPicking}
+        onClose={() => setIsOfflineOpen(false)}
+        onPickArea={() => {
+          setIsOfflineOpen(false);
+          setAreaPicking(true);
+        }}
       />
     </div>
   );

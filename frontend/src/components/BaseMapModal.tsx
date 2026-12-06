@@ -14,6 +14,7 @@ interface BaseMapModalProps {
   onClose: () => void;
   activeBaseMap: BaseMapId;
   onSelect: (id: BaseMapId) => void;
+  onOpenOffline: () => void;
 }
 
 function idsInGroup(group: BaseMapGroup): BaseMapId[] {
@@ -33,6 +34,7 @@ export const BaseMapModal: React.FC<BaseMapModalProps> = ({
   onClose,
   activeBaseMap,
   onSelect,
+  onOpenOffline,
 }) => {
   const choose = (id: BaseMapId) => {
     onSelect(id);
@@ -67,6 +69,28 @@ export const BaseMapModal: React.FC<BaseMapModalProps> = ({
             </div>
           </section>
         ))}
+
+        {/*
+          * Not a seventh button beside the six: the stored map is not another
+          * provider to compare, it is where all of this comes from when there
+          * is no signal.
+          */}
+        <section>
+          <h4 className={styles.heading}>WITHOUT A CONNECTION</h4>
+
+          <button
+            type="button"
+            className={[styles.option, activeBaseMap === 'osm-offline' ? styles.active : '']
+              .filter(Boolean)
+              .join(' ')}
+            onClick={() => {
+              onClose();
+              onOpenOffline();
+            }}
+          >
+            OFFLINE MAPS
+          </button>
+        </section>
       </div>
     </Modal>
   );

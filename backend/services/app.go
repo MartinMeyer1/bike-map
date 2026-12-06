@@ -115,7 +115,7 @@ func (a *AppService) initializeServices() error {
 	}
 	a.metaHandler = apiHandlers.NewMetaHandler(a.app, a.config.Server.PublicURL)
 	a.frontendHandler = apiHandlers.NewFrontendHandler(a.config.Server.FrontendDir)
-	a.offlineHandler = apiHandlers.NewOfflineHandler(offlineSources(&http.Client{}), offlineLimits)
+	a.offlineHandler = apiHandlers.NewOfflineHandler(offlineSources(&http.Client{}, a.config.Offline), offlineLimits)
 
 	return nil
 }
