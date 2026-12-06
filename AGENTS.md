@@ -225,7 +225,8 @@ Where things are tested:
 - `frontend/src/**/*.test.ts` — Vitest: GPX round trip, tile feature
   conversion, geo helpers, `canEditTrail`.
 - `frontend/e2e/offline-boot.e2e.ts` — the app opens with no network once
-  visited (service worker `src/sw.ts`; the build lists its files in it).
+  visited (service worker `src/sw.ts`; the build lists its files in it),
+  and keeps the rider signed in; a session the server refuses still ends.
 - `frontend/e2e/offline-area.e2e.ts` — a downloaded area draws base map,
   contours and its fonts and sprites (from Protomaps, stored with the area)
   with no network, opened later offline: picker, extract, OPFS, style. The

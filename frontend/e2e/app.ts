@@ -67,8 +67,12 @@ export async function signIn(page: Page, request: APIRequestContext): Promise<st
     })
   ).json();
 
+  // Once per tab, not at every load: a reload must find what the app left.
   await page.addInitScript((value) => {
-    localStorage.setItem('pocketbase_auth', value);
+    if (!sessionStorage.getItem('e2e-signed-in')) {
+      localStorage.setItem('pocketbase_auth', value);
+      sessionStorage.setItem('e2e-signed-in', '1');
+    }
   }, JSON.stringify({ token: auth.token, record: auth.record }));
   return auth.record.id;
 }
