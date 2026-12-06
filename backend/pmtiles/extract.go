@@ -127,6 +127,12 @@ func Plan(ctx context.Context, client *http.Client, url string, bbox Bbox, limit
 	}
 
 	section := func(offset, length uint64) ([]byte, error) {
+		if offset > math.MaxInt64 || length > maxDirectory { // also keeps offset+length from wrapping
+			return nil, errors.New("corrupt archive")
+		}
+		if length == 0 {
+			return nil, nil
+		}
 		if offset+length <= uint64(len(start)) {
 			return start[offset : offset+length], nil
 		}

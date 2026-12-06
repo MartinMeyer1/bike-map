@@ -23,6 +23,8 @@ const (
 	compressionGzip = 2
 
 	tileTypeMVT = 1
+
+	maxZoom = 26
 )
 
 // Header is the fixed-size start of an archive. Offsets are absolute.
@@ -51,6 +53,10 @@ func parseHeader(b []byte) (Header, error) {
 	}
 	if b[7] != 3 {
 		return Header{}, fmt.Errorf("PMTiles version %d, want 3", b[7])
+	}
+	// Past z26 tile IDs no longer fit the readers (pmtiles JS stops there).
+	if b[100] > b[101] || b[101] > maxZoom {
+		return Header{}, fmt.Errorf("impossible zooms %d-%d", b[100], b[101])
 	}
 	u64 := func(at int) uint64 { return binary.LittleEndian.Uint64(b[at:]) }
 	i32 := func(at int) int32 { return int32(binary.LittleEndian.Uint32(b[at:])) }
