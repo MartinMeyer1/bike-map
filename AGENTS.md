@@ -12,6 +12,9 @@ restates a Go default.
   comments in SQLite under `pb_data/`.
 - `backend/services/mvt_generator_sqlite.go` — the tile index and the tile
   rendering, in Go (`paulmach/orb`) over a SQLite file.
+- `backend/pmtiles/` — our own small PMTiles v3 reader/writer: extracts an
+  area of a remote planet archive for offline maps (not `go-pmtiles`, which
+  pulls in the cloud SDKs).
 - `frontend/` — React + TypeScript + Vite, MapLibre GL. Reads trails **only
   from vector tiles**; there is no "list trails" API call.
 - `Dockerfile` — the one production image: builds the frontend and the
@@ -53,6 +56,17 @@ schema is recreated at every startup and `SyncAllTrails` refills it from
 PocketBase. So schema or tolerance changes ship by just deploying. The
 backend refuses to start if the file cannot be opened: running without it
 would serve an empty map.
+
+## Offline maps
+
+Design and decisions: `docs/offline-maps.md`. `GET
+/api/offline/{osm|dem}.pmtiles?bbox=…` (signed-in users) extracts the area
+from the Protomaps daily build (base map, z0–15) or Mapterhorn's global
+`planet.pmtiles` (terrain, z0–12) and **streams** it: nothing is written to
+disk. Its size is known before any tile is downloaded (`Content-Length`).
+The limits in `services/offline.go` (tiles and bytes per extract, extracts
+at once, one per user, hourly quota, timeout) keep users from overloading
+the server; they are in memory, reset at restart.
 
 ## Domain rules
 
@@ -166,6 +180,12 @@ Where things are tested:
   frontend (deep links, assets, the API not swallowed by the SPA fallback)
   and tiles (empty ones must be browser-cacheable too: MapLibre re-requests
   the z12 tile at every zoom past it).
+- `backend/pmtiles/extract_test.go` — the extract holds exactly the bbox's
+  tiles (leaf directories, shared contents), reads archives written by
+  go-pmtiles, refuses too large areas before downloading tiles, hosts
+  ignoring `Range`, and archives replaced mid-extract.
+- `backend/apiHandlers/offline_test.go` — who may extract, the status of
+  each refusal, the anti-spam limits (also under `-race`), stalled sources.
 - `backend/utils/gpx_test.go` — GPX parsing, plus a fuzz test
   (`go test -fuzz=FuzzParseGPXFile ./utils/`).
 - `frontend/src/**/*.test.ts` — Vitest: GPX round trip, tile feature

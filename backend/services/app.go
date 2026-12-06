@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"hash/crc32"
 	"log"
+	"net/http"
 	"os"
 	"path/filepath"
 
@@ -37,6 +38,7 @@ type AppService struct {
 	metaHandler     *apiHandlers.MetaHandler
 	mbtilesHandler  *apiHandlers.MBTilesHandler
 	frontendHandler *apiHandlers.FrontendHandler
+	offlineHandler  *apiHandlers.OfflineHandler
 }
 
 // NewAppService creates a new application service with all dependencies properly wired
@@ -122,6 +124,7 @@ func (a *AppService) initializeServices() error {
 	}
 	a.metaHandler = apiHandlers.NewMetaHandler(a.app, a.config.Server.PublicURL)
 	a.frontendHandler = apiHandlers.NewFrontendHandler(a.config.Server.FrontendDir)
+	a.offlineHandler = apiHandlers.NewOfflineHandler(offlineSources(&http.Client{}), offlineLimits)
 
 	return nil
 }
@@ -180,6 +183,7 @@ func (a *AppService) SetupRoutes(e *core.ServeEvent) {
 		a.mbtilesHandler.SetupRoutes(e)
 	}
 
+	a.offlineHandler.SetupRoutes(e)
 	a.frontendHandler.SetupRoutes(e)
 }
 
