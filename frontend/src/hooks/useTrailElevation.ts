@@ -18,11 +18,11 @@ export interface ElevationSample {
 const SAMPLE_COUNT = 120;
 
 /**
- * The backend does compute a full elevation profile (backend/utils/gpx.go writes
- * it to elevation_data), but it reaches neither the MVT tiles, which carry only
- * gain/loss/min/max/start/end, nor the PocketBase trail record. Rather than
- * widen the tile schema, the profile is derived here from the GPX the trail
- * already stores and everything already downloads on demand.
+ * The backend does compute a full elevation profile (backend/utils/gpx.go), but
+ * it reaches neither the MVT tiles, which carry only gain/loss/min/max/start/end,
+ * nor the PocketBase trail record. Rather than widen the tile schema, the profile
+ * is derived here from the GPX the trail already stores, whose track elevations
+ * the backend took from the terrain model.
  *
  * Cached across mounts: selecting a trail, panning away and selecting it again
  * is a common enough loop that re-fetching would be noticeable, and a stored
