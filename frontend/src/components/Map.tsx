@@ -5,7 +5,7 @@ import { MapBounds, MVTTrail } from '../types';
 import { MapContext } from '../map/MapContext';
 import { useMap } from '../map/useMap';
 import { loadBaseStyle } from '../map/vectorStyle';
-import { BASE_MAPS, BaseMapId, MAX_ZOOM } from '../map/basemaps';
+import { BASE_MAPS, BaseMapId, DEFAULT_BASE_MAP, MAX_ZOOM } from '../map/basemaps';
 import { registerEndpointImages } from '../map/markerImages';
 import { AreaPicker } from './offline/AreaPicker';
 import { registerOfflineTiles } from '../offline/tiles';
@@ -184,7 +184,7 @@ function Map({
   onRouteComplete,
   onDrawingCancel,
   initialGpxContent,
-  activeBaseMap = 'swisstopo-raster',
+  activeBaseMap = DEFAULT_BASE_MAP,
   hasSidebar = false,
   areaPicking = false,
   onAreaPicked,

@@ -139,7 +139,7 @@ export const BASE_MAPS: Record<BaseMapId, BaseMapDef> = {
 
 export const BASE_MAP_IDS = Object.keys(BASE_MAPS) as BaseMapId[];
 
-export const DEFAULT_BASE_MAP: BaseMapId = "swisstopo-raster";
+export const DEFAULT_BASE_MAP: BaseMapId = "osm-raster";
 
 /**
  * The order the picker lists its groups in. "Offline" is absent: it exists
