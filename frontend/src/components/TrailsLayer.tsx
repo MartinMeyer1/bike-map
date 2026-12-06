@@ -185,6 +185,8 @@ interface TrailsLayerProps {
   onTrailClick: (trail: MVTTrail | null) => void;
   onTrailsLoaded?: (trails: MVTTrail[]) => void;
   refreshTrigger?: number;
+  /** The Offline base map is on: draw the stored trails. */
+  offline?: boolean;
 }
 
 /**
@@ -200,14 +202,15 @@ export function TrailsLayer({
   onTrailClick,
   onTrailsLoaded,
   refreshTrigger,
+  offline = false,
 }: TrailsLayerProps) {
   const map = useMap();
   const selectedId = selectedTrail?.id ?? null;
 
-  // Offline mode changes the base map, a setStyle that remounts this anyway;
-  // the source is rebuilt on it regardless, and when the trails are updated.
-  const offline = useOffline();
-  const offlineFile = offline.mode && offline.area ? (offline.trails?.file ?? null) : null;
+  // On the stored map, the stored trails; the source is rebuilt when they are
+  // updated.
+  const { trails } = useOffline();
+  const offlineFile = offline ? (trails?.file ?? null) : null;
 
   // Source and layers. Declared first so that on mount they exist before every
   // effect below runs, and on unmount they are torn down before those effects

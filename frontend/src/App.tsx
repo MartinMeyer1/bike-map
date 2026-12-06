@@ -6,8 +6,8 @@ import TrailEditPanel from './components/TrailEditPanel';
 import { MobileSheet } from './components/MobileSheet';
 import { LocationControls, LocationMarkerRef } from './components/LocationMarker';
 import { BaseMapSelector } from './components/BaseMapSelector';
-import { BaseMapId, normalizeBaseMapId } from './map/basemaps';
-import { setOffline, useOffline } from './offline/store';
+import { BaseMapId, DEFAULT_BASE_MAP, normalizeBaseMapId } from './map/basemaps';
+import { getOffline, useOffline } from './offline/store';
 import { OfflineModal } from './components/offline/OfflineModal';
 import { getArea } from './offline/jobs';
 import { PocketBaseService } from './services/pocketbase';
@@ -28,18 +28,18 @@ const AppContent: React.FC = () => {
   const [showLocationTracking, setShowLocationTracking] = useState(false);
   const [hasRequestedOrientation, setHasRequestedOrientation] = useState(false);
   const [isLocationLoading, setIsLocationLoading] = useState(false);
+  // Opened with no network, the app shows the stored map if there is one,
+  // for this launch only: the rider's own choice stays saved.
   const [activeBaseMap, setActiveBaseMap] = useState<BaseMapId>(() =>
-    normalizeBaseMapId(localStorage.getItem('bikemap-basemap'))
+    !navigator.onLine && getOffline().area
+      ? 'osm-offline'
+      : normalizeBaseMapId(localStorage.getItem('bikemap-basemap'))
   );
-  const { mode: offlineMode, area: offlineArea } = useOffline();
+  const { area: offlineArea } = useOffline();
 
-  /*
-   * Offline mode is a mode, not a seventh entry in the picker: it decides where
-   * every tile on the screen comes from. The chosen base map is kept untouched
-   * underneath it so that switching offline mode off puts the reader back on
-   * the map they were using.
-   */
-  const baseMap: BaseMapId = offlineMode && offlineArea ? 'osm-offline' : activeBaseMap;
+  // The stored map exists only with its area: removed, the default replaces it.
+  const baseMap: BaseMapId =
+    activeBaseMap === 'osm-offline' && !offlineArea ? DEFAULT_BASE_MAP : activeBaseMap;
 
   /*
    * Choosing an area needs the map, which the dialog is sitting on top of, so
@@ -159,9 +159,6 @@ const AppContent: React.FC = () => {
   }, [dismissNotice]);
 
   const handleSelectBaseMap = useCallback((id: BaseMapId) => {
-    // Every map in the picker needs the network, so choosing one is also how
-    // the reader leaves offline mode.
-    setOffline({ mode: false });
     setActiveBaseMap(id);
     localStorage.setItem('bikemap-basemap', id);
   }, []);

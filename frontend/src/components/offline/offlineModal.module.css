@@ -81,30 +81,3 @@
   background: var(--ink-soft);
   transition: width 0.2s linear;
 }
-
-.switch {
-  composes: control from '../../styles/type.module.css';
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin-top: 12px;
-  color: var(--ink-body);
-  letter-spacing: 0.06em;
-  cursor: pointer;
-}
-
-.switch input {
-  accent-color: var(--ink);
-  width: 15px;
-  height: 15px;
-  cursor: pointer;
-}
-
-.switchOff {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.switchOff input {
-  cursor: not-allowed;
-}

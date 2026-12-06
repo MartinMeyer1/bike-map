@@ -1,4 +1,4 @@
-import { test as base, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { test as base, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import type { Map } from 'maplibre-gl';
 
 const API = 'http://127.0.0.1:18092';
@@ -138,4 +138,34 @@ export async function waitUntilInstalled(page: Page): Promise<void> {
       message: 'a service worker controls the page',
     })
     .toBe(true);
+}
+
+/** The offline settings: Base map, then the settings beside Offline. */
+export async function openOfflineSettings(page: Page): Promise<void> {
+  await page.getByTitle('Base map').click();
+  await page.getByRole('button', { name: 'Offline settings' }).click();
+}
+
+/** A section of the offline settings, by its heading. */
+export function offlineSection(page: Page, heading: string): Locator {
+  return page.locator('section').filter({ has: page.getByRole('heading', { name: heading, exact: true }) });
+}
+
+/** Frames the test archives' area and downloads it; the settings stay open. */
+export async function downloadTestArea(page: Page): Promise<void> {
+  await mapReady(page);
+  // The test archives cover 7.300-7.312 E, 46.100-46.108 N.
+  await page.evaluate(() => window.__map.jumpTo({ center: [7.306, 46.104], zoom: 14 }));
+  await openOfflineSettings(page);
+  await page.getByRole('button', { name: 'CHOOSE AREA' }).click();
+  await page.getByRole('button', { name: 'USE THIS VIEW' }).click();
+  await expect(offlineSection(page, 'AREA').getByRole('button', { name: 'REMOVE' })).toBeVisible({
+    timeout: 30_000,
+  });
+}
+
+/** The Offline choice of the base map picker, the picker open. */
+export async function offlineBaseMap(page: Page): Promise<Locator> {
+  await page.getByTitle('Base map').click();
+  return page.getByRole('button', { name: 'OFFLINE', exact: true });
 }

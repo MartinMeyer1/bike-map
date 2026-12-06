@@ -1,12 +1,11 @@
 import { expect } from '@playwright/test';
-import { test } from './app';
+import { openOfflineSettings, test } from './app';
 
 const HINT = /Add BikeMap to your Home Screen/;
 
 async function openOfflineMaps(page: import('@playwright/test').Page): Promise<void> {
   await page.goto('/');
-  await page.getByTitle('Base map').click();
-  await page.getByRole('button', { name: 'OFFLINE MAPS' }).click();
+  await openOfflineSettings(page);
 }
 
 // Guarantees iPhone riders learn that Safari deletes the stored maps of a

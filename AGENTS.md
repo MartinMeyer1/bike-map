@@ -230,7 +230,8 @@ Where things are tested:
 - `frontend/e2e/offline-area.e2e.ts` — a downloaded area draws base map,
   contours and its fonts and sprites (from Protomaps, stored with the area)
   with no network, opened later offline: picker, extract, OPFS, style.
-  Removing an area updates the storage figure at once. The
+  Removing an area updates the storage figure at once. The Offline base
+  map is greyed out until an area is stored, and goes with it. The
   backend extracts from `e2e/upstream.mjs`, which serves small real
   archives (`OFFLINE_OSM_URL`, `OFFLINE_DEM_URL`), never the planet ones.
 - `frontend/e2e/offline-trails.e2e.ts` — a trail added after the download

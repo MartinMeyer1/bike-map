@@ -430,6 +430,7 @@ function Map({
                   onTrailClick={onTrailClick}
                   onTrailsLoaded={onTrailsLoaded}
                   refreshTrigger={refreshTrigger}
+                  offline={activeBaseMap === 'osm-offline'}
                 />
               )}
 

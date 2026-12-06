@@ -115,8 +115,11 @@ choose, and a cheap freshness check.
 - **Installable**: a web app manifest and a touch icon. Safari on iOS
   deletes the storage of a site unused for 7 days unless it is on the Home
   Screen, so iPhone riders in a tab are told to add it there.
-- **Offline mode** draws the stored area and trails only; it turns on at
-  launch when there is no network and an area is stored.
+- **The Offline base map**, chosen in the base map picker like the others
+  (greyed out until an area is stored; its settings button beside it opens
+  the downloads), draws the stored area and trails only. A launch with no
+  network opens on it when an area is stored, without changing the saved
+  choice; removing the area puts the default map back.
 
 ## Not kept from `feature/offline-mode`
 

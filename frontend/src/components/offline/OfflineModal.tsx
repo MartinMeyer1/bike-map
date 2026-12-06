@@ -4,7 +4,7 @@ import { useAppContext } from '../../hooks';
 import { removeArea } from '../../offline/area';
 import { cancelArea, updateTrails, useJobs } from '../../offline/jobs';
 import { removeTrails } from '../../offline/trails';
-import { setOffline, useOffline } from '../../offline/store';
+import { useOffline } from '../../offline/store';
 import { formatBytes } from '../../offline/size';
 import styles from './offlineModal.module.css';
 
@@ -23,13 +23,13 @@ interface OfflineModalProps {
 }
 
 /**
- * Offline maps: the trails (every trail of the world, small), the area (base
- * map and terrain, large), and the switch that makes the map read them.
+ * Offline settings: the trails (every trail of the world, small) and the
+ * area (base map and terrain, large) the Offline base map draws.
  * Downloads run in offline/jobs.ts and survive the dialog being closed.
  */
 export const OfflineModal: React.FC<OfflineModalProps> = ({ isOpen, onClose, onPickArea }) => {
   const { user } = useAppContext();
-  const { mode, trails, area } = useOffline();
+  const { trails, area } = useOffline();
   const jobs = useJobs();
   const areaTransfer = jobs.area.transfer;
   const trailsTransfer = jobs.trails.transfer;
@@ -138,27 +138,6 @@ export const OfflineModal: React.FC<OfflineModalProps> = ({ isOpen, onClose, onP
           </p>
         )}
 
-        <section>
-          <h4 className={styles.heading}>OFFLINE MODE</h4>
-
-          <p className={styles.body}>
-            {area
-              ? 'Draws the map from what is stored here and asks the network for nothing.'
-              : 'Available once an area has been downloaded.'}
-          </p>
-
-          <Switch
-            label="Use the stored map"
-            on={mode}
-            disabled={!area}
-            onChange={(on) => setOffline({ mode: on })}
-          />
-
-          {mode && !trails && (
-            <p className={styles.hint}>No trails stored, so no trails will be drawn.</p>
-          )}
-        </section>
-
         {storage && storage.quota > 0 && (
           <section>
             <h4 className={styles.heading}>STORAGE</h4>
@@ -180,23 +159,4 @@ const Progress: React.FC<{ received: number; total: number }> = ({ received, tot
       style={{ width: `${total > 0 ? Math.min(100, (received / total) * 100) : 0}%` }}
     />
   </div>
-);
-
-interface SwitchProps {
-  label: string;
-  on: boolean;
-  disabled?: boolean;
-  onChange: (on: boolean) => void;
-}
-
-const Switch: React.FC<SwitchProps> = ({ label, on, disabled, onChange }) => (
-  <label className={[styles.switch, disabled ? styles.switchOff : ''].filter(Boolean).join(' ')}>
-    <input
-      type="checkbox"
-      checked={on}
-      disabled={disabled}
-      onChange={(event) => onChange(event.target.checked)}
-    />
-    <span>{label}</span>
-  </label>
 );

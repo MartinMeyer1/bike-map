@@ -47,7 +47,7 @@ export async function downloadArea(
 
 /** Forgets the stored area and deletes its files. */
 export async function removeArea(): Promise<void> {
-  setOffline({ area: null, mode: false });
+  setOffline({ area: null });
   await removeUnreferenced(['osm', 'dem']);
   await removeAssets();
 }

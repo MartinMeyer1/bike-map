@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { mapReady, signIn, test } from './app';
+import { mapReady, offlineSection, openOfflineSettings, signIn, test } from './app';
 
 /** The archive files in the origin private file system. */
 async function storedFiles(page: Page): Promise<string[]> {
@@ -16,8 +16,7 @@ async function storedFiles(page: Page): Promise<string[]> {
 async function chooseArea(page: Page): Promise<void> {
   await mapReady(page);
   await page.evaluate(() => window.__map.jumpTo({ center: [7.306, 46.104], zoom: 14 }));
-  await page.getByTitle('Base map').click();
-  await page.getByRole('button', { name: 'OFFLINE MAPS' }).click();
+  await openOfflineSettings(page);
   await page.getByRole('button', { name: 'CHOOSE AREA' }).click();
   await page.getByRole('button', { name: 'USE THIS VIEW' }).click();
 }
@@ -51,8 +50,7 @@ test.describe('refused downloads', () => {
 
       const shown = message.charAt(0).toUpperCase() + message.slice(1) + '.';
       await expect(page.getByText(shown)).toBeVisible();
-      await expect(page.getByLabel('Use the stored map')).toBeDisabled();
-      await expect(page.getByRole('button', { name: 'CHOOSE AREA' })).toBeEnabled();
+      await expect(offlineSection(page, 'AREA').getByRole('button', { name: 'CHOOSE AREA' })).toBeEnabled();
       expect(await storedFiles(page)).toEqual([]);
     });
   }
@@ -69,7 +67,6 @@ test.describe('refused downloads', () => {
     await page.getByRole('button', { name: 'CANCEL' }).click();
 
     await expect(page.getByRole('button', { name: 'CHOOSE AREA' })).toBeEnabled();
-    await expect(page.getByLabel('Use the stored map')).toBeDisabled();
     await expect.poll(() => storedFiles(page)).toEqual([]);
   });
 });
@@ -78,8 +75,7 @@ test.describe('refused downloads', () => {
 // the server.
 test('an area needs a signed-in rider', async ({ page }) => {
   await page.goto('/');
-  await page.getByTitle('Base map').click();
-  await page.getByRole('button', { name: 'OFFLINE MAPS' }).click();
+  await openOfflineSettings(page);
   await expect(page.getByText('Sign in to download an area.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'CHOOSE AREA' })).toBeDisabled();
 });

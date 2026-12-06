@@ -25,12 +25,10 @@ export interface StoredTrails {
 export interface OfflineState {
   area: StoredArea | null;
   trails: StoredTrails | null;
-  /** The map draws from the stored archives only. */
-  mode: boolean;
 }
 
 const KEY = 'bikemap-offline';
-const EMPTY: OfflineState = { area: null, trails: null, mode: false };
+const EMPTY: OfflineState = { area: null, trails: null };
 
 let state = read();
 const listeners = new Set<() => void>();

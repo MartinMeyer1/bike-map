@@ -33,12 +33,12 @@ for (const [screen, size] of Object.entries(screens)) {
     await expectReachable(page.getByTitle('Click to get current location'));
 
     await page.getByTitle('Base map').click();
-    await page.getByRole('button', { name: 'OFFLINE MAPS' }).click();
+    await expectReachable(page.getByRole('button', { name: 'OFFLINE', exact: true }));
+    await page.getByRole('button', { name: 'Offline settings' }).click();
     // The dialog may scroll; each control must be reachable once there.
     for (const control of [
       page.getByRole('button', { name: 'DOWNLOAD' }),
       page.getByRole('button', { name: 'CHOOSE AREA' }),
-      page.getByText('Use the stored map', { exact: true }),
       page.getByRole('button', { name: 'Close modal' }),
     ]) {
       await control.scrollIntoViewIfNeeded();

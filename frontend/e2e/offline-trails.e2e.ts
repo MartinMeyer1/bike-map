@@ -1,5 +1,14 @@
 import { expect, type Page } from '@playwright/test';
-import { createTrail, mapReady, signIn, test, trailArchiveETag, waitUntilInstalled } from './app';
+import {
+  createTrail,
+  downloadTestArea,
+  mapReady,
+  offlineBaseMap,
+  signIn,
+  test,
+  trailArchiveETag,
+  waitUntilInstalled,
+} from './app';
 
 interface Stored {
   file: string;
@@ -31,13 +40,9 @@ test('stored trails follow the server, for free when unchanged', async ({ page, 
 
   await page.goto('/');
   await waitUntilInstalled(page);
-  await mapReady(page);
-  await page.evaluate(() => window.__map.jumpTo({ center: [7.306, 46.104], zoom: 14 }));
-  await page.getByTitle('Base map').click();
-  await page.getByRole('button', { name: 'OFFLINE MAPS' }).click();
-  await page.getByRole('button', { name: 'CHOOSE AREA' }).click();
-  await page.getByRole('button', { name: 'USE THIS VIEW' }).click();
-  await page.getByLabel('Use the stored map').check({ timeout: 30_000 });
+  await downloadTestArea(page);
+  await page.getByRole('button', { name: 'Close modal' }).click();
+  await (await offlineBaseMap(page)).click();
   await expect.poll(() => storedTrails(page), { message: 'trails stored with the area' }).not.toBeNull();
 
   const name = `Trail ${crypto.randomUUID()}`;

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { downloadArea, type AreaPart } from './area';
-import { getOffline, setOffline } from './store';
+import { getOffline } from './store';
 import { syncTrails } from './trails';
 
 /*
@@ -105,18 +105,11 @@ export function cancelArea(): void {
 }
 
 /**
- * At launch: with no network the map draws the stored area; with network,
- * the stored trails are brought up to date (free when nothing changed).
+ * At launch with network, the stored trails are brought up to date (free
+ * when nothing changed). Without, App opens on the stored map.
  */
 export function atLaunch(): void {
-  const { area, trails } = getOffline();
-  if (!navigator.onLine) {
-    if (area) {
-      setOffline({ mode: true });
-    }
-    return;
-  }
-  if (trails) {
+  if (navigator.onLine && getOffline().trails) {
     void updateTrails();
   }
 }

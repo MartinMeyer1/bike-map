@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { mapReady, signIn, test } from './app';
+import { mapReady, openOfflineSettings, signIn, test } from './app';
 
 /*
  * How the offline screens look, per device, against reference images
@@ -9,8 +9,9 @@ import { mapReady, signIn, test } from './app';
  * deliberate change: npm run e2e:docker -- --update-snapshots
  */
 
-// Guarantees the offline dialog and the area picker keep their design on
-// each device; a broken style or layout shows up as a diff.
+// Guarantees the base map picker, the offline dialog and the area picker
+// keep their design on each device; a broken style or layout shows up as a
+// diff.
 test('offline screens look as designed', async ({ page, request }) => {
   await signIn(page, request);
   await page.goto('/');
@@ -19,7 +20,11 @@ test('offline screens look as designed', async ({ page, request }) => {
   const options = { mask: [page.locator('section').filter({ hasText: 'STORAGE' })] };
 
   await page.getByTitle('Base map').click();
-  await page.getByRole('button', { name: 'OFFLINE MAPS' }).click();
+  await expect(page.getByRole('button', { name: 'OFFLINE', exact: true })).toBeDisabled();
+  await expect(page).toHaveScreenshot('base-map-picker.png', options);
+  await page.getByRole('button', { name: 'Close modal' }).click();
+
+  await openOfflineSettings(page);
   await expect(page.getByText(/used of .* available/)).toBeVisible();
   await expect(page).toHaveScreenshot('offline-dialog.png', options);
 

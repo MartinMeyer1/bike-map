@@ -1,5 +1,14 @@
 import { expect } from '@playwright/test';
-import { mapReady, signIn, test, waitUntilInstalled } from './app';
+import {
+  downloadTestArea,
+  mapReady,
+  offlineBaseMap,
+  offlineSection,
+  openOfflineSettings,
+  signIn,
+  test,
+  waitUntilInstalled,
+} from './app';
 
 // Guarantees the whole offline chain: a rider frames an area, downloads it,
 // and with no network the map still draws its streets, its terrain (the
@@ -10,15 +19,7 @@ test('a downloaded area draws with no network', async ({ page, context, request 
   await signIn(page, request);
   await page.goto('/');
   await waitUntilInstalled(page);
-  // The test archives cover 7.300-7.312 E, 46.100-46.108 N.
-  await mapReady(page);
-  await page.evaluate(() => window.__map.jumpTo({ center: [7.306, 46.104], zoom: 14 }));
-
-  await page.getByTitle('Base map').click();
-  await page.getByRole('button', { name: 'OFFLINE MAPS' }).click();
-  await page.getByRole('button', { name: 'CHOOSE AREA' }).click();
-  await page.getByRole('button', { name: 'USE THIS VIEW' }).click();
-  await expect(page.getByLabel('Use the stored map')).toBeEnabled({ timeout: 30_000 });
+  await downloadTestArea(page);
 
   // Opened later with no network: the app switches to the stored map itself.
   // Its style was never drawn online, so nothing of it is in the HTTP cache.
@@ -64,16 +65,9 @@ test('removing an area frees its storage on screen', async ({ page, request }) =
   await signIn(page, request);
   await page.goto('/');
   await waitUntilInstalled(page);
-  await mapReady(page);
-  await page.evaluate(() => window.__map.jumpTo({ center: [7.306, 46.104], zoom: 14 }));
-  await page.getByTitle('Base map').click();
-  await page.getByRole('button', { name: 'OFFLINE MAPS' }).click();
-  await page.getByRole('button', { name: 'CHOOSE AREA' }).click();
-  await page.getByRole('button', { name: 'USE THIS VIEW' }).click();
-  await expect(page.getByLabel('Use the stored map')).toBeEnabled({ timeout: 30_000 });
+  await downloadTestArea(page);
 
-  const section = (name: string) =>
-    page.locator('section').filter({ has: page.getByRole('heading', { name, exact: true }) });
+  const section = (name: string) => offlineSection(page, name);
   // The bar is usage over quota; the browser's own figures are the truth.
   const shownVersusActual = async () => {
     const style = await section('STORAGE').locator('[style*="width"]').getAttribute('style');
@@ -84,4 +78,31 @@ test('removing an area frees its storage on screen', async ({ page, request }) =
   await section('AREA').getByRole('button', { name: 'REMOVE' }).click();
   await expect(section('AREA').getByRole('button', { name: 'CHOOSE AREA' })).toBeVisible();
   await expect.poll(shownVersusActual, { message: 'the bar shows the usage left' }).toBeLessThan(0.001);
+});
+
+// Guarantees the stored map is chosen like any other base map: greyed out
+// until an area is stored, drawn when chosen, and gone with its area.
+test('the Offline map is chosen like the others', async ({ page, request }) => {
+  await signIn(page, request);
+  await page.goto('/');
+  await mapReady(page);
+  await expect(await offlineBaseMap(page)).toBeDisabled();
+  await page.getByRole('button', { name: 'Close modal' }).click();
+
+  await downloadTestArea(page);
+  await page.getByRole('button', { name: 'Close modal' }).click();
+  const offline = await offlineBaseMap(page);
+  await expect(offline).toBeEnabled();
+  await offline.click();
+  await expect
+    .poll(() => page.evaluate(() => window.__map.querySourceFeatures('protomaps', { sourceLayer: 'earth' }).length))
+    .toBeGreaterThan(0);
+  await expect(await offlineBaseMap(page)).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Close modal' }).click();
+
+  await openOfflineSettings(page);
+  await offlineSection(page, 'AREA').getByRole('button', { name: 'REMOVE' }).click();
+  await page.getByRole('button', { name: 'Close modal' }).click();
+  await expect.poll(() => page.evaluate(() => window.__map.getSource('protomaps') === undefined)).toBe(true);
+  await expect(await offlineBaseMap(page)).toBeDisabled();
 });
