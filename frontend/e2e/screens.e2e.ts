@@ -25,5 +25,6 @@ test('offline screens look as designed', async ({ page, request }) => {
 
   await page.getByRole('button', { name: 'CHOOSE AREA' }).click();
   await page.evaluate(() => window.__map.jumpTo({ center: [7.306, 46.104], zoom: 14 }));
+  await expect(page.getByRole('button', { name: 'USE THIS VIEW' })).toBeVisible();
   await expect(page).toHaveScreenshot('area-picker.png', options);
 });
