@@ -9,11 +9,6 @@ RUN npm ci --fetch-timeout=300000 --fetch-retry-mintimeout=20000 --fetch-retry-m
 
 COPY frontend/ .
 
-ARG VITE_API_BASE_URL
-ARG VITE_BROUTER_BASE_URL
-ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
-ENV VITE_BROUTER_BASE_URL=$VITE_BROUTER_BASE_URL
-
 RUN npm run build
 
 # --------------------
@@ -27,14 +22,24 @@ RUN go mod download
 
 COPY backend/ .
 
-RUN go build -tags "sqlite_fts5" -o app .
+# Static binary: the runtime image has no libc.
+RUN CGO_ENABLED=0 go build -tags "sqlite_fts5" -o app .
+
+# What scratch lacks and the backend needs: CA certificates (HTTPS to Google
+# for the OAuth login) and a writable /tmp (PocketBase spills request bodies
+# over 16 MB there, and uses it for backups).
+RUN mkdir -p /rootfs/tmp /rootfs/etc/ssl/certs \
+ && chmod 1777 /rootfs/tmp \
+ && cp /etc/ssl/certs/ca-certificates.crt /rootfs/etc/ssl/certs/
 
 # --------------------
 
-FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+# Nothing but the binary, the frontend, CA certificates and /tmp: no shell,
+# no packages. To get a shell next to a running container:
+#   docker run --rm -it --pid=container:<name> --network=container:<name> --volumes-from <name> busybox sh
+FROM scratch
 
-# Install curl for health checks
-RUN apk add --no-cache curl
+COPY --from=backend /rootfs/ /
 
 WORKDIR /app
 

@@ -24,7 +24,7 @@ func (oneTrailTiles) GetTile(_ context.Context, c entities.TileCoordinates) ([]b
 	return nil, nil
 }
 func (oneTrailTiles) GetMinZoom() int { return 6 }
-func (oneTrailTiles) GetMaxZoom() int { return 18 }
+func (oneTrailTiles) GetMaxZoom() int { return 12 }
 
 // TestTilesAreCacheableEvenWhenEmpty guarantees the browser may cache every
 // tile, empty ones included. Past the source's max zoom MapLibre re-requests

@@ -43,6 +43,10 @@ func main() {
 		// Perform initial trail sync
 		appService.SyncAllTrailsAtStartup()
 
+		// In the background: the map is served meanwhile, with the elevations
+		// as uploaded until each trail is done.
+		go appService.SetDEMElevationsAtStartup()
+
 		return e.Next()
 	})
 

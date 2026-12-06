@@ -30,7 +30,7 @@ func NewMVTService() *MVTMemoryStorage {
 	return &MVTMemoryStorage{
 		cache:   make(map[string]*cacheEntry),
 		minZoom: 6,
-		maxZoom: 18,
+		maxZoom: 12,
 	}
 }
 

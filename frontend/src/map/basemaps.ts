@@ -18,9 +18,10 @@ export type BaseMapId =
   | "swisstopo-3d"
   | "osm-raster"
   | "osm-vector"
-  | "osm-3d";
+  | "osm-3d"
+  | "osm-offline";
 
-export type BaseMapGroup = "Swisstopo" | "OpenStreetMap";
+export type BaseMapGroup = "Swisstopo" | "OpenStreetMap" | "Offline";
 
 export type BaseMapSource =
   | { kind: "raster"; tiles: string[]; attribution: string }
@@ -33,10 +34,18 @@ export type BaseMapSource =
        * its own to point at, so `vectorStyle.ts` injects the shared one.
        */
       terrain: boolean;
-    };
+    }
+  /**
+   * Built in the browser from the stored archives (offline/offlineStyle.ts)
+   * rather than fetched: nothing to configure here.
+   */
+  | { kind: "offline" };
 
-/** The three forms each provider is offered in, and the picker's button text. */
-export type BaseMapVariant = "Raster" | "Vector" | "3D";
+/**
+ * The forms each provider is offered in, and the picker's button text;
+ * "Offline" is the stored area's.
+ */
+export type BaseMapVariant = "Raster" | "Vector" | "3D" | "Offline";
 
 export interface BaseMapDef {
   id: BaseMapId;
@@ -111,6 +120,13 @@ export const BASE_MAPS: Record<BaseMapId, BaseMapDef> = {
       terrain: false,
     },
   },
+  "osm-offline": {
+    id: "osm-offline",
+    group: "Offline",
+    variant: "Offline",
+    maxzoom: 18,
+    source: { kind: "offline" },
+  },
   "osm-3d": {
     id: "osm-3d",
     group: "OpenStreetMap",
@@ -126,9 +142,12 @@ export const BASE_MAPS: Record<BaseMapId, BaseMapDef> = {
 
 export const BASE_MAP_IDS = Object.keys(BASE_MAPS) as BaseMapId[];
 
-export const DEFAULT_BASE_MAP: BaseMapId = "swisstopo-raster";
+export const DEFAULT_BASE_MAP: BaseMapId = "osm-raster";
 
-/** The order the picker lists its groups in. */
+/**
+ * The order the picker lists its groups in. "Offline" is absent: the picker
+ * shows it in a section of its own, beside the offline settings.
+ */
 export const BASE_MAP_GROUPS: BaseMapGroup[] = ["Swisstopo", "OpenStreetMap"];
 
 /** The deepest zoom any base map serves, and so the map's own maximum. */

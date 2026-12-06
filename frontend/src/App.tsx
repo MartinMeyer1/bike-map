@@ -6,7 +6,11 @@ import TrailEditPanel from './components/TrailEditPanel';
 import { MobileSheet } from './components/MobileSheet';
 import { LocationControls, LocationMarkerRef } from './components/LocationMarker';
 import { BaseMapSelector } from './components/BaseMapSelector';
-import { BaseMapId, normalizeBaseMapId } from './map/basemaps';
+import { BaseMapId, DEFAULT_BASE_MAP, normalizeBaseMapId } from './map/basemaps';
+import { getOffline, useOffline } from './offline/store';
+import { OfflineModal } from './components/offline/OfflineModal';
+import { getArea } from './offline/jobs';
+import { PocketBaseService } from './services/pocketbase';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ToastStack, Notice, ToastVariant } from './components/ui';
 import { AppProvider } from './context/AppContext';
@@ -24,9 +28,26 @@ const AppContent: React.FC = () => {
   const [showLocationTracking, setShowLocationTracking] = useState(false);
   const [hasRequestedOrientation, setHasRequestedOrientation] = useState(false);
   const [isLocationLoading, setIsLocationLoading] = useState(false);
+  // Opened with no network, the app shows the stored map if there is one,
+  // for this launch only: the rider's own choice stays saved.
   const [activeBaseMap, setActiveBaseMap] = useState<BaseMapId>(() =>
-    normalizeBaseMapId(localStorage.getItem('bikemap-basemap'))
+    !navigator.onLine && getOffline().area
+      ? 'osm-offline'
+      : normalizeBaseMapId(localStorage.getItem('bikemap-basemap'))
   );
+  const { area: offlineArea } = useOffline();
+
+  // The stored map exists only with its area: removed, the default replaces it.
+  const baseMap: BaseMapId =
+    activeBaseMap === 'osm-offline' && !offlineArea ? DEFAULT_BASE_MAP : activeBaseMap;
+
+  /*
+   * Choosing an area needs the map, which the dialog is sitting on top of, so
+   * the two take turns: the dialog stands down, the picker frames against the
+   * live camera, and the confirmed view brings the dialog back with it.
+   */
+  const [isOfflineOpen, setIsOfflineOpen] = useState(false);
+  const [areaPicking, setAreaPicking] = useState(false);
   const locationMarkerRef = useRef<LocationMarkerRef>(null);
   const locationRequestPendingRef = useRef(false);
 
@@ -233,8 +254,18 @@ const AppContent: React.FC = () => {
           showUserLocation={!!userLocation}
           userHeading={userHeading}
           locationMarkerRef={locationMarkerRef}
-          activeBaseMap={activeBaseMap}
+          activeBaseMap={baseMap}
           hasSidebar={hasSidebar}
+          areaPicking={areaPicking}
+          onAreaPicked={(bbox) => {
+            setAreaPicking(false);
+            void getArea(bbox, PocketBaseService.authToken());
+            setIsOfflineOpen(true);
+          }}
+          onAreaPickCancel={() => {
+            setAreaPicking(false);
+            setIsOfflineOpen(true);
+          }}
         />
       </div>
 
@@ -291,8 +322,9 @@ const AppContent: React.FC = () => {
             locationError={locationError?.message}
           />
           <BaseMapSelector
-            activeBaseMap={activeBaseMap}
+            activeBaseMap={baseMap}
             onSelect={handleSelectBaseMap}
+            onOpenOffline={() => setIsOfflineOpen(true)}
           />
         </>
       )}
@@ -318,6 +350,15 @@ const AppContent: React.FC = () => {
         onTrailDeleted={handleTrailDeleted}
         onStartDrawing={handleEditStartDrawing}
         drawnGpxContent={getGpxContent('edit')}
+      />
+
+      <OfflineModal
+        isOpen={isOfflineOpen && !areaPicking}
+        onClose={() => setIsOfflineOpen(false)}
+        onPickArea={() => {
+          setIsOfflineOpen(false);
+          setAreaPicking(true);
+        }}
       />
     </div>
   );

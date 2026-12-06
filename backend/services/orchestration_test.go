@@ -1,7 +1,8 @@
 // Unit tests for OrchestrationService, the glue between trail changes, the
-// tile generator and the tile cache. PostGIS is replaced by fakeGenerator so
-// that the cache invalidation and regeneration logic can be tested alone; the
-// same scenarios against real PostGIS live in postgis_integration_test.go.
+// tile generator and the tile cache. The generator is replaced by
+// fakeGenerator so that the cache invalidation and regeneration logic can be
+// tested alone; the same scenarios against the real one live in
+// mvt_generator_sqlite_test.go.
 package services
 
 import (
@@ -9,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -79,7 +81,7 @@ func (f *fakeGenerator) ClearAllTrails(context.Context) error {
 func (f *fakeGenerator) CreateTrail(context.Context, entities.Trail) error { return nil }
 func (f *fakeGenerator) UpdateTrail(context.Context, entities.Trail) error { return nil }
 func (f *fakeGenerator) GetMinZoom() int                                   { return 6 }
-func (f *fakeGenerator) GetMaxZoom() int                                   { return 18 }
+func (f *fakeGenerator) GetMaxZoom() int                                   { return 12 }
 func (f *fakeGenerator) Close() error                                      { return nil }
 
 var _ interfaces.MVTGenerator = (*fakeGenerator)(nil)
@@ -117,9 +119,9 @@ func waitForQueuesToDrain(t *testing.T, o *OrchestrationService) {
 }
 
 var (
-	tileA = entities.TileCoordinates{Z: 14, X: 8508, Y: 5802}
-	tileB = entities.TileCoordinates{Z: 14, X: 8509, Y: 5802}
-	tileC = entities.TileCoordinates{Z: 14, X: 8510, Y: 5802}
+	tileA = entities.TileCoordinates{Z: 12, X: 2127, Y: 1450}
+	tileB = entities.TileCoordinates{Z: 12, X: 2128, Y: 1450}
+	tileC = entities.TileCoordinates{Z: 12, X: 2129, Y: 1450}
 )
 
 // After a trail is deleted, its tiles stop serving it while still serving the
@@ -217,5 +219,29 @@ func TestMergeTilesDeduplicatesAndKeepsOrder(t *testing.T) {
 	}
 	if got := mergeTiles(nil, nil); len(got) != 0 {
 		t.Errorf("mergeTiles(nil, nil) = %v, want empty", got)
+	}
+}
+
+// staleArchive records whether the trail archive was told to rebuild.
+type staleArchive struct{ invalidated atomic.Bool }
+
+func (a *staleArchive) Invalidate()                    { a.invalidated.Store(true) }
+func (a *staleArchive) Snapshot(context.Context) error { return nil }
+
+// TestTrailChangesMakeTheOfflineArchiveStale guarantees an edit reaches the
+// offline file: whatever invalidates a trail's tiles also marks the archive
+// for rebuild, so a deleted trail does not live on offline.
+func TestTrailChangesMakeTheOfflineArchiveStale(t *testing.T) {
+	gen := newFakeGenerator()
+	gen.put("gone", tileA)
+	archive := &staleArchive{}
+	o := NewOrchestrationService(gen, nil, NewMVTService(), archive, SnapshotConfig{})
+	t.Cleanup(o.Stop)
+
+	if err := o.HandleTrailDeleted(context.Background(), "gone"); err != nil {
+		t.Fatal(err)
+	}
+	if !archive.invalidated.Load() {
+		t.Error("deleting a trail left the offline archive as it was")
 	}
 }

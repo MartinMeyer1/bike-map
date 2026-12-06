@@ -46,3 +46,22 @@
   border-color: var(--ink-soft);
   color: var(--paper);
 }
+
+.option:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.option:disabled:hover {
+  background: var(--paper);
+  border-color: var(--ink-muted);
+}
+
+/* The settings beside Offline: a square, not a third of the row. */
+.settings {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px;
+}

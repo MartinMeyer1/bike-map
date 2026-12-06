@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"bike-map/apiHandlers"
 	"bike-map/config"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
@@ -72,7 +71,7 @@ func newTestApp(t testing.TB, orchestration *OrchestrationService) *tests.TestAp
 		t.Fatal(err)
 	}
 	setupCollections(t, app)
-	NewHookManagerService(NewAuthService(&config.Config{}), orchestration).SetupAllHooks(app)
+	NewHookManagerService(NewAuthService(&config.Config{}), orchestration, nil).SetupAllHooks(app)
 
 	newUser(t, app, viewerID, "Viewer")
 	newUser(t, app, editorID, "Editor")
@@ -508,33 +507,6 @@ func TestTrailUploadRejectsUnusableGPX(t *testing.T) {
 		create("upload of XML that is not GPX is refused", notGPX, http.StatusBadRequest),
 		replaceFile("replacing the file with a route-only GPX is refused", routeOnlyGPX, http.StatusBadRequest),
 		replaceFile("replacing the file with a valid GPX is accepted", testGPX, http.StatusOK),
-	} {
-		s.Test(t)
-	}
-}
-
-// /api/auth/validate is the ForwardAuth check in front of BRouter: only
-// editors and admins with a genuine token may compute routes.
-func TestForwardAuthValidation(t *testing.T) {
-	validate := func(name, asUser string, status int) tests.ApiScenario {
-		s := jsonRequest(name, http.MethodGet, "/api/auth/validate", "", "", status)
-		s.BeforeTestFunc = func(t testing.TB, app *tests.TestApp, e *core.ServeEvent) {
-			apiHandlers.NewAuthHandler(NewAuthService(&config.Config{})).SetupRoutes(e, app)
-			if asUser != "" {
-				s.Headers["Authorization"] = "Bearer " + authHeader(t, app, asUser)["Authorization"]
-			}
-		}
-		return s
-	}
-
-	forged := validate("token with a forged signature", "", http.StatusUnauthorized)
-	forged.Headers["Authorization"] = "Bearer eyJhbGciOiJIUzI1NiJ9.eyJpZCI6ImVkaXRvcjAwMDAwMDAwMSJ9.c2lnbmF0dXJl"
-
-	for _, s := range []tests.ApiScenario{
-		validate("no token", "", http.StatusUnauthorized),
-		validate("viewer may not route", viewerID, http.StatusUnauthorized),
-		validate("editor may route", editorID, http.StatusOK),
-		forged,
 	} {
 		s.Test(t)
 	}

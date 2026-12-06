@@ -15,7 +15,7 @@ type parsedGPXData struct {
 	ElevationData *entities.ElevationData
 }
 
-// parseGPXFile parses GPX data and returns structured data ready for PostGIS insertion
+// parseGPXFile parses GPX data and returns structured data ready for the tile generator
 func ParseGPXFile(data []byte) (*parsedGPXData, error) {
 	gpx, err := parseGPX(data)
 	if err != nil {
@@ -35,7 +35,7 @@ func ParseGPXFile(data []byte) (*parsedGPXData, error) {
 		return nil, fmt.Errorf("no track points found")
 	}
 
-	// Build LineString coordinates for PostGIS
+	// Build the LineString as WKT
 	var coordinates []string
 	for _, point := range allPoints {
 		coordinates = append(coordinates, fmt.Sprintf("%f %f", point.Lon, point.Lat))

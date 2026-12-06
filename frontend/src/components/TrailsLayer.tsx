@@ -9,6 +9,8 @@ import type {
 import { MVTTrail, MVTTrailProperties } from "../types";
 import { useMap } from "../map/useMap";
 import { API_BASE_URL } from "../utils/apiBaseUrl";
+import { tileUrl as offlineTileUrl } from "../offline/tiles";
+import { useOffline } from "../offline/store";
 import { getLevelColor } from "../utils/colors";
 import {
   LAYER_ENDPOINTS,
@@ -32,13 +34,13 @@ import {
   queryVisibleTrails,
 } from "../map/trailFeatures";
 
-/** Matches the backend's tile_config. */
+/** The backend's min zoom (MVTGeneratorSQLite). */
 const SOURCE_MIN_ZOOM = 6;
 
 /**
  * Where the backend stops adding anything.
  *
- * `get_simplification_tolerance` in mvt-server/initdb/init.sql returns 0 from
+ * `simplificationTolerance` in backend/services/mvt_generator_sqlite.go is 0 from
  * zoom 12 up, so a z13 tile carries exactly the geometry its z12 parent already
  * did, cut into four. Telling the source that 12 is as deep as it goes has
  * MapLibre scale that parent locally instead, and zooming or panning anywhere
@@ -48,7 +50,9 @@ const SOURCE_MIN_ZOOM = 6;
  * The cost is quantisation: a tile's geometry is snapped to a 4096-unit grid, so
  * at z12 the step is about 1.6m on the ground, roughly four screen pixels once
  * the map is at z18. If that reads as a staircase under the lines, 13 halves it
- * and 14 quarters it -- the backend serves every zoom either way.
+ * and 14 quarters it -- but the backend serves no deeper than this: raise its
+ * max zoom (indexZoom) with it. TestServedZoomsMatchTheFrontendSource checks
+ * the two agree.
  */
 const SOURCE_MAX_ZOOM = 12;
 
@@ -145,8 +149,15 @@ function endpointSizeExpression(): ExpressionSpecification {
   ]);
 }
 
-function tileUrl(cacheVersion: string): string {
-  return `${API_BASE_URL}/api/tiles/{z}/{x}/{y}.mvt?cache=${cacheVersion}`;
+/**
+ * Offline, the same tiles come out of the stored trail archive, which holds
+ * the server's tiles as they are: nothing below this changes but where the
+ * bytes come from.
+ */
+function tileUrl(cacheVersion: string, offlineFile: string | null): string {
+  return offlineFile
+    ? offlineTileUrl(offlineFile)
+    : `${API_BASE_URL}/api/tiles/{z}/{x}/{y}.mvt?cache=${cacheVersion}`;
 }
 
 function newCacheVersion(): string {
@@ -174,6 +185,8 @@ interface TrailsLayerProps {
   onTrailClick: (trail: MVTTrail | null) => void;
   onTrailsLoaded?: (trails: MVTTrail[]) => void;
   refreshTrigger?: number;
+  /** The Offline base map is on: draw the stored trails. */
+  offline?: boolean;
 }
 
 /**
@@ -189,9 +202,15 @@ export function TrailsLayer({
   onTrailClick,
   onTrailsLoaded,
   refreshTrigger,
+  offline = false,
 }: TrailsLayerProps) {
   const map = useMap();
   const selectedId = selectedTrail?.id ?? null;
+
+  // On the stored map, the stored trails; the source is rebuilt when they are
+  // updated.
+  const { trails } = useOffline();
+  const offlineFile = offline ? (trails?.file ?? null) : null;
 
   // Source and layers. Declared first so that on mount they exist before every
   // effect below runs, and on unmount they are torn down before those effects
@@ -200,7 +219,7 @@ export function TrailsLayer({
   useEffect(() => {
     map.addSource(SOURCE_TRAILS, {
       type: "vector",
-      tiles: [tileUrl(cacheVersion)],
+      tiles: [tileUrl(cacheVersion, offlineFile)],
       minzoom: SOURCE_MIN_ZOOM,
       maxzoom: SOURCE_MAX_ZOOM,
       // Promotes the trail's own text id to the feature id, which is what makes
@@ -284,7 +303,7 @@ export function TrailsLayer({
         map.removeSource(SOURCE_TRAILS);
       }
     };
-  }, [map]);
+  }, [map, offlineFile]);
 
   // Selection: the feature's own state, re-asserted whenever the source
   // reloads, and cleared on the way out.
@@ -441,8 +460,8 @@ export function TrailsLayer({
     }
 
     cacheVersion = newCacheVersion();
-    source.setTiles([tileUrl(cacheVersion)]);
-  }, [map, refreshTrigger]);
+    source.setTiles([tileUrl(cacheVersion, offlineFile)]);
+  }, [map, refreshTrigger, offlineFile]);
 
   return null;
 }

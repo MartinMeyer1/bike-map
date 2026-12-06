@@ -1,12 +1,18 @@
 package services
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"hash/crc32"
 	"log"
+	"net/http"
+	"os"
+	"path/filepath"
 
 	"bike-map/apiHandlers"
 	"bike-map/config"
+	"bike-map/dem"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
@@ -25,16 +31,17 @@ type AppService struct {
 	engagementService    *EngagementService
 	orchestrationService *OrchestrationService
 	hookManagerService   *HookManagerService
-	postgisService       *MVTGeneratorPostgis // MVTGenerator
-	mvtService           *MVTMemoryStorage    // MVTCache
-	mbtilesBackup        *MVTBackupMBTiles    // MVTBackup
+	tileGenerator        *MVTGeneratorSQLite // MVTGenerator
+	mvtService           *MVTMemoryStorage   // MVTCache
+	trailArchive         *TrailArchive       // TrailArchive
+	elevations           dem.Source          // ground elevations of GPX track points
 
 	// Handlers
-	mvtHandler      *apiHandlers.MVTHandler
-	authHandler     *apiHandlers.AuthHandler
-	metaHandler     *apiHandlers.MetaHandler
-	mbtilesHandler  *apiHandlers.MBTilesHandler
-	frontendHandler *apiHandlers.FrontendHandler
+	mvtHandler          *apiHandlers.MVTHandler
+	metaHandler         *apiHandlers.MetaHandler
+	trailArchiveHandler *apiHandlers.TrailArchiveHandler
+	frontendHandler     *apiHandlers.FrontendHandler
+	offlineHandler      *apiHandlers.OfflineHandler
 }
 
 // NewAppService creates a new application service with all dependencies properly wired
@@ -59,63 +66,63 @@ func (a *AppService) initializeServices() error {
 	// Initialize collection service
 	a.collectionService = NewCollectionService(a.config, a.authService)
 
-	// Initialize PostGIS service (MVTGenerator - owns the database connection)
+	// Initialize the tile generator (MVTGenerator). Its SQLite file is derived
+	// data, rebuilt at every startup, so it lives in the temp dir: out of
+	// PocketBase's backups. Named after the data dir so that two instances on
+	// one machine do not share it.
 	var err error
-	a.postgisService, err = NewPostGISService(a.config)
+	dataDir, _ := filepath.Abs(a.app.DataDir())
+	tileDB := fmt.Sprintf("bikemap-trails-%08x.db", crc32.ChecksumIEEE([]byte(dataDir)))
+	a.tileGenerator, err = NewMVTGeneratorSQLite(filepath.Join(os.TempDir(), tileDB))
 	if err != nil {
-		// Without PostGIS there are no tiles and the map is empty: fail so the
+		// Without it there are no tiles and the map is empty: fail so the
 		// process exits and Docker restarts it, rather than run on silently.
-		return fmt.Errorf("PostGIS is required to render tiles: %w", err)
+		return fmt.Errorf("the tile database is required to render tiles: %w", err)
 	}
 
 	// Initialize MVT service (MVTCache - memory cache)
 	a.mvtService = NewMVTService()
 
-	// Initialize MBTiles backup
-	a.mbtilesBackup, err = NewMVTBackupMBTiles(a.config.MBTiles.Path)
-	if err != nil {
-		log.Printf("Failed to initialize MBTiles backup: %v", err)
-		log.Printf("Tile backup will not be available")
-	}
-
-	// Initialize MBTiles download handler
-	a.mbtilesHandler = apiHandlers.NewMBTilesHandler(a.config.MBTiles.Path)
+	// The offline file of every trail tile, rebuilt once generation settles
+	a.trailArchive = NewTrailArchive(a.tileGenerator)
+	a.trailArchiveHandler = apiHandlers.NewTrailArchiveHandler(a.trailArchive)
 
 	// Initialize engagement service
 	a.engagementService = NewEngagementService(a.app)
 
-	// Initialize OrchestrationService if PostGIS (MVTGenerator) is available
-	if a.postgisService != nil {
+	// Initialize OrchestrationService if the MVTGenerator is available
+	if a.tileGenerator != nil {
 		// Build snapshot config
-		snapshotCfg := SnapshotConfig{
-			stableSeconds: a.config.MBTiles.SnapshotStableSeconds,
-			snapshotDir:   a.config.MBTiles.Path,
-		}
+		snapshotCfg := SnapshotConfig{stableSeconds: 30}
 
 		a.orchestrationService = NewOrchestrationService(
-			a.postgisService,
+			a.tileGenerator,
 			a.engagementService,
 			a.mvtService,
-			a.mbtilesBackup,
+			a.trailArchive,
 			snapshotCfg,
 		)
 		// Wire TileRequester into MVTService (breaks circular dependency)
 		a.mvtService.SetTileRequester(a.orchestrationService)
 	}
 
+	// Elevations of uploaded GPX come from the same terrain as offline maps.
+	a.elevations = dem.Source{Client: &http.Client{}, URL: cmp.Or(a.config.Offline.DEMURL, mapterhornPlanet)}
+
 	// Initialize hook manager service
 	a.hookManagerService = NewHookManagerService(
 		a.authService,
 		a.orchestrationService,
+		a.elevations,
 	)
 
 	// Initialize handlers
 	if a.mvtService != nil && a.orchestrationService != nil {
 		a.mvtHandler = apiHandlers.NewMVTHandler(a.mvtService)
 	}
-	a.authHandler = apiHandlers.NewAuthHandler(a.authService)
-	a.metaHandler = apiHandlers.NewMetaHandler(a.app)
+	a.metaHandler = apiHandlers.NewMetaHandler(a.app, a.config.Server.PublicURL)
 	a.frontendHandler = apiHandlers.NewFrontendHandler(a.config.Server.FrontendDir)
+	a.offlineHandler = apiHandlers.NewOfflineHandler(offlineSources(&http.Client{}, a.config.Offline), offlineLimits)
 
 	return nil
 }
@@ -170,23 +177,11 @@ func (a *AppService) SetupRoutes(e *core.ServeEvent) {
 		a.mvtHandler.SetupRoutes(e)
 	}
 
-	if a.authHandler != nil {
-		a.authHandler.SetupRoutes(e, a.app)
-	}
+	a.trailArchiveHandler.SetupRoutes(e)
 
-	if a.mbtilesHandler != nil {
-		a.mbtilesHandler.SetupRoutes(e)
-	}
-
+	a.offlineHandler.SetupRoutes(e)
 	a.frontendHandler.SetupRoutes(e)
-
-	// Add custom CORS handling
-	e.Router.GET("/*", func(re *core.RequestEvent) error {
-		re.Response.Header().Set("Access-Control-Allow-Origin", "*")
-		re.Response.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-		re.Response.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
-		return re.Next()
-	})
+	apiHandlers.CompressGPXDownloads(e)
 }
 
 // SyncAllTrailsAtStartup performs initial sync of all trails to generator and generates tiles
@@ -203,6 +198,12 @@ func (a *AppService) SyncAllTrailsAtStartup() {
 	}
 }
 
+// SetDEMElevationsAtStartup gives the stored GPX that predate the elevation
+// model, or whose upload could not reach it, their elevations from it.
+func (a *AppService) SetDEMElevationsAtStartup() {
+	SetDEMElevationsOfStoredTrails(context.Background(), a.app, a.elevations)
+}
+
 // Close cleans up all service resources
 func (a *AppService) Close() error {
 	// Stop the tile worker
@@ -210,15 +211,9 @@ func (a *AppService) Close() error {
 		a.orchestrationService.Stop()
 	}
 
-	if a.postgisService != nil {
-		if err := a.postgisService.Close(); err != nil {
-			log.Printf("Error closing PostGIS service: %v", err)
-		}
-	}
-
-	if a.mbtilesBackup != nil {
-		if err := a.mbtilesBackup.Close(); err != nil {
-			log.Printf("Error closing MBTiles backup: %v", err)
+	if a.tileGenerator != nil {
+		if err := a.tileGenerator.Close(); err != nil {
+			log.Printf("Error closing tile generator: %v", err)
 		}
 	}
 

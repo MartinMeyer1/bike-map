@@ -97,13 +97,6 @@
       "groupName": "Node.js"
     },
     {
-      "description": "Tag is <PostgreSQL major>-<PostGIS major.minor>-alpine; a PostgreSQL major is a major update",
-      "matchDepNames": [
-        "postgis/postgis"
-      ],
-      "versioning": "regex:^(?<major>\\d+)-(?<minor>\\d+)\\.(?<patch>\\d+)(?<compatibility>-alpine)$"
-    },
-    {
       "matchManagers": [
         "npm"
       ],
@@ -121,20 +114,17 @@
         "github-actions"
       ],
       "groupName": "GitHub Actions"
+    },
+    {
+      "description": "The Playwright image runs the browsers the npm package drives: same version",
+      "matchPackageNames": [
+        "@playwright/test",
+        "mcr.microsoft.com/playwright"
+      ],
+      "groupName": "Playwright"
     }
   ],
   "customManagers": [
-    {
-      "description": "PostGIS image of the integration tests",
-      "customType": "regex",
-      "managerFilePatterns": [
-        "/^backend/services/postgis_integration_test\\.go$/"
-      ],
-      "matchStrings": [
-        "\"(?<depName>postgis/postgis):(?<currentValue>[^@\"]+)@(?<currentDigest>sha256:[a-f0-9]+)\""
-      ],
-      "datasourceTemplate": "docker"
-    },
     {
       "description": "govulncheck run from the vulnerability workflow",
       "customType": "regex",
@@ -146,6 +136,17 @@
       ],
       "depNameTemplate": "golang.org/x/vuln",
       "datasourceTemplate": "go"
+    },
+    {
+      "description": "Playwright image of the local E2E script (npm run e2e:docker)",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^frontend/package\\.json$/"
+      ],
+      "matchStrings": [
+        "(?<depName>mcr\\.microsoft\\.com/playwright):(?<currentValue>v[0-9.]+-noble)@(?<currentDigest>sha256:[a-f0-9]+)"
+      ],
+      "datasourceTemplate": "docker"
     }
   ]
 }

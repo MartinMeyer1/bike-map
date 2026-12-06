@@ -72,3 +72,10 @@ routing-server/brouter/
 backend/data/*
 # Screenshots from MCP-driven browser checks
 .playwright-mcp/
+
+# Playwright
+frontend/test-results/
+frontend/playwright-report/
+
+# TypeScript incremental build state
+*.tsbuildinfo

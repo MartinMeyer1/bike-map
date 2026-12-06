@@ -1,0 +1,83 @@
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.heading {
+  composes: label from '../../styles/type.module.css';
+  margin: 0 0 8px;
+  font-weight: 400;
+}
+
+.body {
+  composes: body from '../../styles/type.module.css';
+  margin: 0 0 12px;
+}
+
+.hint {
+  composes: caption from '../../styles/type.module.css';
+  margin: 10px 0 0;
+  letter-spacing: 0.04em;
+  line-height: 1.55;
+}
+
+.error {
+  composes: caption from '../../styles/type.module.css';
+  margin: 10px 0 0;
+  letter-spacing: 0.04em;
+  line-height: 1.55;
+  color: var(--danger);
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.button {
+  composes: control from '../../styles/type.module.css';
+  flex: 1;
+  padding: 11px 10px;
+  border: 1px solid var(--ink-muted);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--paper-active);
+  border-color: var(--ink);
+}
+
+.primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--ink-soft);
+  border-color: var(--ink-soft);
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* A bar rather than a percentage: the number is not the point, the wait is. */
+.progress {
+  height: 4px;
+  margin: 0 0 12px;
+  background: var(--paper-sunk);
+  border: 1px solid var(--rule-row);
+}
+
+.progressFill {
+  height: 100%;
+  background: var(--ink-soft);
+  transition: width 0.2s linear;
+}
