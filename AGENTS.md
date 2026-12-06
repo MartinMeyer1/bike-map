@@ -166,7 +166,7 @@ cd frontend && npm install && npm run dev        # Vite on :3000 (copy .env.exam
 
 ```sh
 cd backend && go test -race ./...                    # unit, tile + PocketBase API tests, no Docker (~2 min with -race)
-cd frontend && npm test && npm run lint && npx tsc --noEmit
+cd frontend && npm test && npm run lint && npx tsc --noEmit && npx tsc -p tsconfig.node.json --noEmit
 cd frontend && npm run e2e:docker                    # end-to-end, in the Playwright image (needs Go and Docker)
 ```
 

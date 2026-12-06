@@ -37,6 +37,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npx tsc --noEmit
+      - run: npx tsc -p tsconfig.node.json --noEmit
       - run: npm test
 
   # The production build, served by the backend, in Chromium (desktop,
