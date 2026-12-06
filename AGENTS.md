@@ -162,9 +162,19 @@ cd frontend && npm install && npm run dev        # Vite on :3000 (copy .env.exam
 ```sh
 cd backend && go test -race ./...                    # unit, tile + PocketBase API tests, no Docker (~2 min with -race)
 cd frontend && npm test && npm run lint && npx tsc --noEmit
+cd frontend && npm run e2e:docker                    # end-to-end, in the Playwright image (needs Go and Docker)
 ```
 
-CI (`.github/workflows/test.yml`) runs all of the above on pushes and PRs to
+End-to-end tests (`frontend/e2e/*.e2e.ts`, Playwright) run the production
+build served by the real backend (`e2e/backend.sh`: fresh database, port
+8092) as a desktop, an Android phone (Chromium) and an iPhone (WebKit,
+Safari's engine). `npm run e2e:docker` runs them in the same image as CI,
+browsers included; `npm run e2e` runs them with locally installed browsers
+(`npx playwright install`). The image tag follows `@playwright/test`
+(Renovate groups them). Emulation does not cover the real Safari toolbar,
+notches or system bars: check those by hand on a phone.
+
+CI (`.github/workflows/test.yml`) runs all of the above, end-to-end included, on pushes and PRs to
 `main` and `develop`. `.github/workflows/vulnerabilities.yml` scans
 dependencies (`govulncheck`, `npm audit`) on the same events and every night
 on `main`; it fails only when a fix exists (and, for Go, the code reaches the
@@ -205,6 +215,8 @@ Where things are tested:
   (`go test -fuzz=FuzzParseGPXFile ./utils/`).
 - `frontend/src/**/*.test.ts` — Vitest: GPX round trip, tile feature
   conversion, geo helpers, `canEditTrail`.
+- `frontend/e2e/offline-boot.e2e.ts` — the app opens with no network once
+  visited (service worker `src/sw.ts`; the build lists its files in it).
 
 Conventions: for a bug, write the failing test first, watch it fail, then
 fix. Every test gets a comment saying what it guarantees. Test what carries
