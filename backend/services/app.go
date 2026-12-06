@@ -31,14 +31,14 @@ type AppService struct {
 	hookManagerService   *HookManagerService
 	tileGenerator        *MVTGeneratorSQLite // MVTGenerator
 	mvtService           *MVTMemoryStorage   // MVTCache
-	mbtilesBackup        *MVTBackupMBTiles   // MVTBackup
+	trailArchive         *TrailArchive       // TrailArchive
 
 	// Handlers
-	mvtHandler      *apiHandlers.MVTHandler
-	metaHandler     *apiHandlers.MetaHandler
-	mbtilesHandler  *apiHandlers.MBTilesHandler
-	frontendHandler *apiHandlers.FrontendHandler
-	offlineHandler  *apiHandlers.OfflineHandler
+	mvtHandler          *apiHandlers.MVTHandler
+	metaHandler         *apiHandlers.MetaHandler
+	trailArchiveHandler *apiHandlers.TrailArchiveHandler
+	frontendHandler     *apiHandlers.FrontendHandler
+	offlineHandler      *apiHandlers.OfflineHandler
 }
 
 // NewAppService creates a new application service with all dependencies properly wired
@@ -80,15 +80,9 @@ func (a *AppService) initializeServices() error {
 	// Initialize MVT service (MVTCache - memory cache)
 	a.mvtService = NewMVTService()
 
-	// Initialize MBTiles backup
-	a.mbtilesBackup, err = NewMVTBackupMBTiles(a.config.MBTiles.Path)
-	if err != nil {
-		log.Printf("Failed to initialize MBTiles backup: %v", err)
-		log.Printf("Tile backup will not be available")
-	}
-
-	// Initialize MBTiles download handler
-	a.mbtilesHandler = apiHandlers.NewMBTilesHandler(a.config.MBTiles.Path)
+	// The offline file of every trail tile, rebuilt once generation settles
+	a.trailArchive = NewTrailArchive(a.tileGenerator)
+	a.trailArchiveHandler = apiHandlers.NewTrailArchiveHandler(a.trailArchive)
 
 	// Initialize engagement service
 	a.engagementService = NewEngagementService(a.app)
@@ -96,16 +90,13 @@ func (a *AppService) initializeServices() error {
 	// Initialize OrchestrationService if the MVTGenerator is available
 	if a.tileGenerator != nil {
 		// Build snapshot config
-		snapshotCfg := SnapshotConfig{
-			stableSeconds: a.config.MBTiles.SnapshotStableSeconds,
-			snapshotDir:   a.config.MBTiles.Path,
-		}
+		snapshotCfg := SnapshotConfig{stableSeconds: 30}
 
 		a.orchestrationService = NewOrchestrationService(
 			a.tileGenerator,
 			a.engagementService,
 			a.mvtService,
-			a.mbtilesBackup,
+			a.trailArchive,
 			snapshotCfg,
 		)
 		// Wire TileRequester into MVTService (breaks circular dependency)
@@ -179,9 +170,7 @@ func (a *AppService) SetupRoutes(e *core.ServeEvent) {
 		a.mvtHandler.SetupRoutes(e)
 	}
 
-	if a.mbtilesHandler != nil {
-		a.mbtilesHandler.SetupRoutes(e)
-	}
+	a.trailArchiveHandler.SetupRoutes(e)
 
 	a.offlineHandler.SetupRoutes(e)
 	a.frontendHandler.SetupRoutes(e)
@@ -211,12 +200,6 @@ func (a *AppService) Close() error {
 	if a.tileGenerator != nil {
 		if err := a.tileGenerator.Close(); err != nil {
 			log.Printf("Error closing tile generator: %v", err)
-		}
-	}
-
-	if a.mbtilesBackup != nil {
-		if err := a.mbtilesBackup.Close(); err != nil {
-			log.Printf("Error closing MBTiles backup: %v", err)
 		}
 	}
 

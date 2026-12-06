@@ -247,3 +247,65 @@ func TestExtractGateUnderConcurrency(t *testing.T) {
 		t.Errorf("%d extracts at once, limit 3", p)
 	}
 }
+
+// fixedArchive is a trail archive built once, or not yet.
+type fixedArchive struct {
+	data []byte
+	etag string
+}
+
+func (a fixedArchive) Current() ([]byte, string, time.Time, bool) {
+	return a.data, a.etag, time.Unix(1_700_000_000, 0), a.data != nil
+}
+
+// TestTrailArchiveEndpoint guarantees the offline trail file is public like
+// the tiles, tells the client when its copy is current (304, so checking
+// costs nothing) and resumes interrupted downloads (Range).
+func TestTrailArchiveEndpoint(t *testing.T) {
+	built := fixedArchive{data: []byte("PMTiles archive bytes"), etag: `"v7"`}
+	for _, c := range []struct {
+		name    string
+		archive fixedArchive
+		headers map[string]string
+		status  int
+		body    []string
+	}{
+		{name: "not built yet", archive: fixedArchive{}, status: http.StatusServiceUnavailable, body: []string{`"message"`}},
+		{name: "download", archive: built, status: http.StatusOK, body: []string{"PMTiles archive bytes"}},
+		{name: "copy is current", archive: built, headers: map[string]string{"If-None-Match": `"v7"`}, status: http.StatusNotModified},
+		{name: "copy is stale", archive: built, headers: map[string]string{"If-None-Match": `"v6"`}, status: http.StatusOK, body: []string{"PMTiles archive bytes"}},
+		{name: "resume", archive: built, headers: map[string]string{"Range": "bytes=8-"}, status: http.StatusPartialContent, body: []string{"archive bytes"}},
+	} {
+		(&tests.ApiScenario{
+			Name:            c.name,
+			Method:          http.MethodGet,
+			URL:             "/api/offline/trails.pmtiles",
+			Headers:         c.headers,
+			ExpectedStatus:  c.status,
+			ExpectedContent: c.body,
+			TestAppFactory: func(t testing.TB) *tests.TestApp {
+				app, err := tests.NewTestApp()
+				if err != nil {
+					t.Fatal(err)
+				}
+				h := NewTrailArchiveHandler(c.archive)
+				app.OnServe().BindFunc(func(e *core.ServeEvent) error {
+					h.SetupRoutes(e)
+					return e.Next()
+				})
+				return app
+			},
+			AfterTestFunc: func(t testing.TB, _ *tests.TestApp, res *http.Response) {
+				if c.archive.data == nil {
+					return
+				}
+				if got := res.Header.Get("ETag"); got != `"v7"` {
+					t.Errorf("ETag: got %q", got)
+				}
+				if got := res.Header.Get("Cache-Control"); got != "no-cache" {
+					t.Errorf("Cache-Control: got %q, want no-cache (revalidate with the ETag)", got)
+				}
+			},
+		}).Test(t)
+	}
+}

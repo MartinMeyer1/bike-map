@@ -47,7 +47,8 @@ restates a Go default.
    (`TestServedZoomsMatchTheFrontendSource`).
 4. `services/mvt_cache_memory.go` caches tiles; one worker goroutine
    regenerates them (priority queue for HTTP misses, background queue for
-   invalidations). An in-memory MBTiles backup is snapshotted to disk.
+   invalidations). Once both queues settle (30 s), the trail archive is
+   rebuilt if a trail changed (see Offline maps).
 5. `GET /api/tiles/{z}/{x}/{y}.mvt` serves from the cache. The frontend busts
    its own cache with a `?cache=` version after edits.
 
@@ -67,6 +68,13 @@ disk. Its size is known before any tile is downloaded (`Content-Length`).
 The limits in `services/offline.go` (tiles and bytes per extract, extracts
 at once, one per user, hourly quota, timeout) keep users from overloading
 the server; they are in memory, reset at restart.
+
+`GET /api/offline/trails.pmtiles` (public) is every trail tile of the world
+in one file (`services/trail_archive.go`), rendered from the generator
+(not the cache: the background queue drops tiles when full), held in
+memory, rebuilt when a trail changed and generation settles; 503 until the
+first build after startup. ETag + `no-cache`: a client checks its copy for
+free (304) and resumes with `Range`.
 
 ## Domain rules
 
@@ -127,7 +135,7 @@ if `develop` holds unreleased work.
   `frontend/package.json`) alongside it.
 - **SQLite**: PocketBase pins an exact `modernc.org/sqlite` (and the
   `modernc.org/libc` that sqlite build needs). Our `go.mod` requires sqlite
-  directly (MBTiles backup), so keep it at **the version PocketBase's
+  directly (the tile generator), so keep it at **the version PocketBase's
   `go.mod` requires**, never just "latest"; a mismatched sqlite/libc pair
   can build and still break at runtime. Same for `modernc.org/libc`.
 - Bumping Go's `go` directive means bumping `golang:` in the `Dockerfile`.
@@ -184,8 +192,15 @@ Where things are tested:
   tiles (leaf directories, shared contents), reads archives written by
   go-pmtiles, refuses too large areas before downloading tiles, hosts
   ignoring `Range`, and archives replaced mid-extract.
+- `backend/pmtiles/edge_test.go` — what could crash or overload: a real
+  Protomaps extract, empty areas, world edges, malformed bboxes, the world
+  at z15, broken upstreams, clients leaving mid-download, fuzzing
+  (`go test -fuzz=FuzzRead ./pmtiles/`, `-fuzz=FuzzPlan`).
 - `backend/apiHandlers/offline_test.go` — who may extract, the status of
-  each refusal, the anti-spam limits (also under `-race`), stalled sources.
+  each refusal, the anti-spam limits (also under `-race`), stalled sources,
+  the trail archive's ETag/304/Range.
+- `backend/services/trail_archive_test.go` — the trail archive is exactly
+  the served tiles; a deleted trail leaves no ghost in it.
 - `backend/utils/gpx_test.go` — GPX parsing, plus a fuzz test
   (`go test -fuzz=FuzzParseGPXFile ./utils/`).
 - `frontend/src/**/*.test.ts` — Vitest: GPX round trip, tile feature

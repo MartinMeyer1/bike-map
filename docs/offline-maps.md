@@ -9,7 +9,7 @@ map, terrain and trails, worldwide, at the most detail the sources have.
 |---|---|---|
 | Base map | Protomaps daily build (`build.protomaps.com`, newest key of `builds.json`) | z0–15 (its max) |
 | Terrain | Mapterhorn `planet.pmtiles` (global only, no regional archives) | z0–12 |
-| Trails | our `/api/tiles` | z6–12 |
+| Trails | our own `/api/offline/trails.pmtiles`: every trail of the world, one file (~10 MB) | z6–12 |
 
 MapLibre overzooms past each max. Both upstreams are clustered PMTiles
 archives of 100+ GB.
@@ -58,15 +58,31 @@ binary, ~400 modules) for one function.
 | Extracts per user per hour | quota, else 429 | spam |
 | Duration | deadline per extract | a stalled upstream must free its slot |
 | Upstream without range support | refused | a `200` instead of `206` would be the whole planet |
-| Upstream changed mid-extract | aborted (`If-Match` on the first ETag) | mixing two builds corrupts the archive |
+| Upstream changed mid-extract | aborted (ETag differs from the first read) | mixing two builds corrupts the archive |
+
+## Trails: one world file
+
+Trails are small (500 trails ≈ 1.2 MB) and are what changes, so the client
+keeps the whole world's trails rather than an area: one file, no area to
+choose, and a cheap freshness check.
+
+- Rendered from the tile generator (the source of truth; the background
+  tile queue drops tiles when full, so a copy of the cache could miss
+  some), every tile z6–12 that a trail crosses, empty tiles left out.
+- Held in memory, never on disk: derived data, rebuilt at startup.
+- Rebuilt when a trail, rating or comment changed, once tile generation has
+  been idle 30 s (500 trails: 90 ms). Replaces the old MBTiles backup,
+  which nothing read.
+- Served with an ETag and `Cache-Control: no-cache`: the client revalidates
+  (304 when current) and resumes downloads with `Range`.
 
 ## Client (to do)
 
 - PWA: the app shell is precached, else nothing opens offline.
-- The two archives are stored in OPFS; the service worker answers
+- The three archives are stored in OPFS; the service worker answers
   `/_offline/{osm,dem,trails}/{z}/{x}/{y}` by reading them by range
   (reuse of the earlier `feature/offline-mode` stash).
-- Trails: tiles z6–12 of the area from `/api/tiles`.
+- Trails: the world file, refreshed when its ETag changes.
 - Offline style: Protomaps layers, hillshade and contours
   (`maplibre-contour`) from the terrain archive; glyphs and sprites served
   by us.
@@ -77,5 +93,6 @@ binary, ~400 modules) for one function.
 
 The `tile-worker` container, its job queue, the `offline_bundles`
 collection, TTL/lease/janitor, the disk budget, size estimates parsed from
-logs, and the PMTiles snapshot of trails: all existed only because archives
-were staged on the server.
+logs: all existed only because archives were staged on the server. The
+trails archive is kept, but built from the generator, in memory, instead of
+converting an MBTiles copy of the cache in a separate container.

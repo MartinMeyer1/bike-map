@@ -33,12 +33,11 @@ type MVTCache interface {
 	GetTileWithStatus(c entities.TileCoordinates) ([]byte, TileStatus, error)
 }
 
-// MVTBackup - backup storage for tiles (e.g., mbtiles)
-type MVTBackup interface {
-	MVTProvider
-	StoreTile(c entities.TileCoordinates, data []byte) error
-	ClearAllTiles() error
-	Snapshot() error
+// TrailArchive - the offline file of every trail tile, rebuilt once tile
+// generation settles after a change
+type TrailArchive interface {
+	Invalidate()
+	Snapshot(ctx context.Context) error
 }
 
 // MVTGenerator - generates MVT tiles and manages trail data
