@@ -97,13 +97,6 @@
       "groupName": "Node.js"
     },
     {
-      "description": "Tag is <PostgreSQL major>-<PostGIS major.minor>-alpine; a PostgreSQL major is a major update",
-      "matchDepNames": [
-        "postgis/postgis"
-      ],
-      "versioning": "regex:^(?<major>\\d+)-(?<minor>\\d+)\\.(?<patch>\\d+)(?<compatibility>-alpine)$"
-    },
-    {
       "matchManagers": [
         "npm"
       ],
@@ -124,17 +117,6 @@
     }
   ],
   "customManagers": [
-    {
-      "description": "PostGIS image of the integration tests",
-      "customType": "regex",
-      "managerFilePatterns": [
-        "/^backend/services/postgis_integration_test\\.go$/"
-      ],
-      "matchStrings": [
-        "\"(?<depName>postgis/postgis):(?<currentValue>[^@\"]+)@(?<currentDigest>sha256:[a-f0-9]+)\""
-      ],
-      "datasourceTemplate": "docker"
-    },
     {
       "description": "govulncheck run from the vulnerability workflow",
       "customType": "regex",

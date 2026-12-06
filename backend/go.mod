@@ -5,10 +5,7 @@ go 1.27.4
 require (
 	ganigeorgiev.com/pocketbase/pocketbase v0.43.0
 	github.com/golang-jwt/jwt/v5 v5.4.0
-	github.com/lib/pq v1.12.3
 	github.com/paulmach/orb v0.14.0
-	github.com/testcontainers/testcontainers-go v0.45.0
-	github.com/testcontainers/testcontainers-go/modules/postgres v0.45.0
 	modernc.org/sqlite v1.62.0
 )
 

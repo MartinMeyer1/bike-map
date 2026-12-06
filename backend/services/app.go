@@ -3,7 +3,10 @@ package services
 import (
 	"context"
 	"fmt"
+	"hash/crc32"
 	"log"
+	"os"
+	"path/filepath"
 
 	"bike-map/apiHandlers"
 	"bike-map/config"
@@ -25,9 +28,9 @@ type AppService struct {
 	engagementService    *EngagementService
 	orchestrationService *OrchestrationService
 	hookManagerService   *HookManagerService
-	postgisService       *MVTGeneratorPostgis // MVTGenerator
-	mvtService           *MVTMemoryStorage    // MVTCache
-	mbtilesBackup        *MVTBackupMBTiles    // MVTBackup
+	tileGenerator        *MVTGeneratorSQLite // MVTGenerator
+	mvtService           *MVTMemoryStorage   // MVTCache
+	mbtilesBackup        *MVTBackupMBTiles   // MVTBackup
 
 	// Handlers
 	mvtHandler      *apiHandlers.MVTHandler
@@ -59,13 +62,18 @@ func (a *AppService) initializeServices() error {
 	// Initialize collection service
 	a.collectionService = NewCollectionService(a.config, a.authService)
 
-	// Initialize PostGIS service (MVTGenerator - owns the database connection)
+	// Initialize the tile generator (MVTGenerator). Its SQLite file is derived
+	// data, rebuilt at every startup, so it lives in the temp dir: out of
+	// PocketBase's backups. Named after the data dir so that two instances on
+	// one machine do not share it.
 	var err error
-	a.postgisService, err = NewPostGISService(a.config)
+	dataDir, _ := filepath.Abs(a.app.DataDir())
+	tileDB := fmt.Sprintf("bikemap-trails-%08x.db", crc32.ChecksumIEEE([]byte(dataDir)))
+	a.tileGenerator, err = NewMVTGeneratorSQLite(filepath.Join(os.TempDir(), tileDB))
 	if err != nil {
-		// Without PostGIS there are no tiles and the map is empty: fail so the
+		// Without it there are no tiles and the map is empty: fail so the
 		// process exits and Docker restarts it, rather than run on silently.
-		return fmt.Errorf("PostGIS is required to render tiles: %w", err)
+		return fmt.Errorf("the tile database is required to render tiles: %w", err)
 	}
 
 	// Initialize MVT service (MVTCache - memory cache)
@@ -84,8 +92,8 @@ func (a *AppService) initializeServices() error {
 	// Initialize engagement service
 	a.engagementService = NewEngagementService(a.app)
 
-	// Initialize OrchestrationService if PostGIS (MVTGenerator) is available
-	if a.postgisService != nil {
+	// Initialize OrchestrationService if the MVTGenerator is available
+	if a.tileGenerator != nil {
 		// Build snapshot config
 		snapshotCfg := SnapshotConfig{
 			stableSeconds: a.config.MBTiles.SnapshotStableSeconds,
@@ -93,7 +101,7 @@ func (a *AppService) initializeServices() error {
 		}
 
 		a.orchestrationService = NewOrchestrationService(
-			a.postgisService,
+			a.tileGenerator,
 			a.engagementService,
 			a.mvtService,
 			a.mbtilesBackup,
@@ -210,9 +218,9 @@ func (a *AppService) Close() error {
 		a.orchestrationService.Stop()
 	}
 
-	if a.postgisService != nil {
-		if err := a.postgisService.Close(); err != nil {
-			log.Printf("Error closing PostGIS service: %v", err)
+	if a.tileGenerator != nil {
+		if err := a.tileGenerator.Close(); err != nil {
+			log.Printf("Error closing tile generator: %v", err)
 		}
 	}
 
