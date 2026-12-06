@@ -22,7 +22,9 @@ type MBTilesConfig struct {
 
 // ServerConfig holds server-related configuration
 type ServerConfig struct {
-	BaseURL     string
+	// PublicURL is where users open the app: https://BASE_DOMAIN in
+	// production, Vite's dev server locally.
+	PublicURL   string
 	FrontendDir string // built frontend (Vite's dist/) served at /
 }
 
@@ -47,7 +49,7 @@ type AdminConfig struct {
 func Load() *Config {
 	return &Config{
 		Server: ServerConfig{
-			BaseURL:     getEnv("BASE_URL", "http://localhost:8090"),
+			PublicURL:   publicURL(os.Getenv("BASE_DOMAIN")),
 			FrontendDir: getEnv("FRONTEND_DIR", "./public"),
 		},
 		OAuth: OAuthConfig{
@@ -65,6 +67,13 @@ func Load() *Config {
 			SnapshotStableSeconds: getEnvInt("MBTILES_SNAPSHOT_STABLE_SECONDS", 30),
 		},
 	}
+}
+
+func publicURL(domain string) string {
+	if domain == "" {
+		return "http://localhost:3000"
+	}
+	return "https://" + domain
 }
 
 // getEnv gets an environment variable with a fallback default value

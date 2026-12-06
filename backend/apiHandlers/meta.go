@@ -5,7 +5,6 @@ import (
 	"html"
 	"log"
 	"net/http"
-	"os"
 	"strings"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
@@ -18,13 +17,7 @@ type MetaHandler struct {
 }
 
 // NewMetaHandler creates a new meta handler
-func NewMetaHandler(app core.App) *MetaHandler {
-	// Get frontend URL from environment, fallback to localhost for development
-	frontendURL := os.Getenv("BASE_URL")
-	if frontendURL == "" {
-		frontendURL = "http://localhost:3000"
-	}
-
+func NewMetaHandler(app core.App, frontendURL string) *MetaHandler {
 	return &MetaHandler{
 		app:         app,
 		frontendURL: frontendURL,

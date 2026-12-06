@@ -9,9 +9,6 @@ RUN npm ci --fetch-timeout=300000 --fetch-retry-mintimeout=20000 --fetch-retry-m
 
 COPY frontend/ .
 
-ARG VITE_API_BASE_URL
-ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
-
 RUN npm run build
 
 # --------------------

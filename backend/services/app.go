@@ -120,7 +120,7 @@ func (a *AppService) initializeServices() error {
 	if a.mvtService != nil && a.orchestrationService != nil {
 		a.mvtHandler = apiHandlers.NewMVTHandler(a.mvtService)
 	}
-	a.metaHandler = apiHandlers.NewMetaHandler(a.app)
+	a.metaHandler = apiHandlers.NewMetaHandler(a.app, a.config.Server.PublicURL)
 	a.frontendHandler = apiHandlers.NewFrontendHandler(a.config.Server.FrontendDir)
 
 	return nil
