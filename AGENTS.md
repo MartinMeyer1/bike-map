@@ -245,6 +245,10 @@ Where things are tested:
 - `frontend/e2e/install.e2e.ts` — the app is installable (manifest, icon,
   both offline); iPhone riders in a Safari tab are told to add it to the
   Home Screen.
+- `frontend/e2e/screens.e2e.ts` — the offline dialog and area picker per
+  device against reference images (map hidden, storage masked). Made in
+  the Playwright image; after a deliberate UI change, refresh them with
+  `npm run e2e:docker -- --update-snapshots` and review the images.
 - `frontend/src/offline/size.test.ts` — the area picker counts tiles as the
   server does.
 
