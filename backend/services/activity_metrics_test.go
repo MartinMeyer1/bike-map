@@ -157,3 +157,26 @@ func TestPasswordLoginsAreCounted(t *testing.T) {
 		t.Errorf("%v logins, want 1", got)
 	}
 }
+
+// TestGaugesSurviveTheAppShuttingDown guarantees the last metric collection,
+// made at shutdown after PocketBase has closed its database, skips the
+// counts instead of crashing the process before telemetry is flushed.
+func TestGaugesSurviveTheAppShuttingDown(t *testing.T) {
+	app := newAccessTestApp(t)
+	m := telemetrytest.NewMetrics(t)
+	reg, err := RegisterGauges(app, NewMVTService(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reg.Unregister()
+
+	if err := app.ResetBootstrapState(); err != nil { // as on SIGTERM
+		t.Fatal(err)
+	}
+	if _, ok := m.Gauge(t, "bikemap.trails.total"); ok {
+		t.Error("trails counted in a closed database")
+	}
+	if _, ok := m.Gauge(t, "bikemap.tiles.cached"); !ok {
+		t.Error("the other gauges are no longer reported")
+	}
+}

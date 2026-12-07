@@ -95,7 +95,12 @@ func RegisterGauges(app core.App, cache *MVTMemoryStorage, tileIndex string) (me
 			o.ObserveInt64(storageSize, size)
 		}
 
+		// The last collection, at shutdown, comes after PocketBase closed its
+		// database.
 		for gauge, collection := range map[metric.Int64Observable]string{trailsTotal: "trails", usersTotal: "users"} {
+			if !app.IsBootstrapped() {
+				break
+			}
 			n, err := app.CountRecords(collection)
 			if err != nil {
 				errs = append(errs, err)
