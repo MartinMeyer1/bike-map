@@ -81,7 +81,7 @@ export const BaseMapModal: React.FC<BaseMapModalProps> = ({
         <section aria-label="Offline">
           <h4 className={styles.heading}>OFFLINE</h4>
 
-          <div className={styles.options}>
+          <div className={`${styles.options} ${styles.offline}`}>
             <button
               type="button"
               className={[styles.option, offlineActive ? styles.active : '']
