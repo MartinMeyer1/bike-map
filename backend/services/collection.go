@@ -277,9 +277,9 @@ func (c *CollectionService) EnsureAdminAccount(app core.App) error {
 	if err != nil {
 		// Create new superuser if not found
 		superuser = core.NewRecord(superusersCol)
-		log.Printf("Creating new admin user: %s", c.config.Admin.Email)
+		log.Printf("Creating the admin account")
 	} else {
-		log.Printf("Admin user already exists, updating password: %s", c.config.Admin.Email)
+		log.Printf("Admin account exists, updating its password")
 	}
 
 	// Set credentials
@@ -291,7 +291,7 @@ func (c *CollectionService) EnsureAdminAccount(app core.App) error {
 		return fmt.Errorf("failed to save admin user: %w", err)
 	}
 
-	log.Printf("✅ Successfully created/updated admin account: %s", c.config.Admin.Email)
+	log.Printf("✅ Successfully created/updated admin account")
 	return nil
 }
 

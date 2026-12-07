@@ -53,5 +53,5 @@ type MVTGenerator interface {
 
 // TileRequester - requests priority tile generation (used by handlers)
 type TileRequester interface {
-	RequestTile(coords entities.TileCoordinates) ([]byte, error)
+	RequestTile(ctx context.Context, coords entities.TileCoordinates) ([]byte, error)
 }

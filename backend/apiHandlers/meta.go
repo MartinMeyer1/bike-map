@@ -91,6 +91,8 @@ func (h *MetaHandler) HandleTrailShare(re *core.RequestEvent) error {
 	// Generate HTML with meta tags
 	htmlContent := h.generateMetaHTML(ogTitle, ogDescription, shareURL, ogImage)
 
+	shareViews.Add(re.Request.Context(), 1)
+
 	// Set content type and return HTML
 	re.Response.Header().Set("Content-Type", "text/html; charset=utf-8")
 	re.Response.WriteHeader(http.StatusOK)

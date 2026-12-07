@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"log/slog"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -16,10 +17,17 @@ import (
 	"bike-map/utils"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
+
+var tracer = otel.Tracer("bike-map/services")
 
 // TileRequest represents a priority tile generation request
 type TileRequest struct {
+	Ctx      context.Context // of the client's request: its trace, not its cancellation
 	Coords   entities.TileCoordinates
 	Response chan []byte
 }
@@ -115,9 +123,16 @@ func (o *OrchestrationService) tileWorker() {
 
 // processPriorityRequest handles a priority tile generation request
 func (o *OrchestrationService) processPriorityRequest(req TileRequest) {
-	data, err := o.mvtGenerator.GetTile(context.Background(), req.Coords)
+	// A client giving up must not cancel the render: its result is cached,
+	// and an error would cache an empty tile.
+	ctx, span := tracer.Start(context.WithoutCancel(req.Ctx), "tile.render",
+		trace.WithAttributes(attribute.Int("tile.zoom", req.Coords.Z)))
+	defer span.End()
+
+	data, err := o.mvtGenerator.GetTile(ctx, req.Coords)
 	if err != nil {
-		log.Printf("Failed to generate priority tile %d/%d/%d: %v", req.Coords.Z, req.Coords.X, req.Coords.Y, err)
+		span.SetStatus(codes.Error, err.Error())
+		slog.ErrorContext(ctx, "Failed to generate priority tile", "z", req.Coords.Z, "x", req.Coords.X, "y", req.Coords.Y, "error", err)
 		data = nil
 	}
 
@@ -147,9 +162,9 @@ func (o *OrchestrationService) processBackgroundTile(coords entities.TileCoordin
 }
 
 // RequestTile requests priority generation of a tile, blocking until complete or timeout
-func (o *OrchestrationService) RequestTile(coords entities.TileCoordinates) ([]byte, error) {
+func (o *OrchestrationService) RequestTile(ctx context.Context, coords entities.TileCoordinates) ([]byte, error) {
 	respChan := make(chan []byte, 1)
-	req := TileRequest{Coords: coords, Response: respChan}
+	req := TileRequest{Ctx: ctx, Coords: coords, Response: respChan}
 
 	// Try to queue the request
 	select {
@@ -428,8 +443,15 @@ func mergeTiles(a, b []entities.TileCoordinates) []entities.TileCoordinates {
 }
 
 // syncTrailFromPBToGenerator synchronizes a trail with full GPX processing
-func (s *OrchestrationService) syncTrailFromPBToGenerator(ctx context.Context, app core.App, trailID string) error {
+func (s *OrchestrationService) syncTrailFromPBToGenerator(ctx context.Context, app core.App, trailID string) (err error) {
 	log.Printf("Syncing trail %s to generator", trailID)
+	ctx, span := tracer.Start(ctx, "trail.sync")
+	defer func() {
+		if err != nil {
+			span.SetStatus(codes.Error, err.Error())
+		}
+		span.End()
+	}()
 
 	// 1. Get trail record from PocketBase
 	trail, err := app.FindRecordById("trails", trailID)
@@ -500,6 +522,8 @@ func (s *OrchestrationService) syncTrailFromPBToGenerator(ctx context.Context, a
 // SyncAllTrails synchronizes all trails from PocketBase to generator and generates all tiles
 func (s *OrchestrationService) SyncAllTrails(ctx context.Context, app core.App) error {
 	log.Println("Starting full trail synchronization")
+	ctx, span := tracer.Start(ctx, "trails.sync_all")
+	defer span.End()
 
 	// Clear all existing trails from generator first
 	if err := s.mvtGenerator.ClearAllTrails(ctx); err != nil {
