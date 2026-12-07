@@ -1,43 +1,52 @@
 name: Deploy to VPS
 
 on:
-  workflow_run:
-    workflows: ["Build and Push Docker Images"]
-    types:
-      - completed
-    branches: [main]
-  workflow_dispatch: # Allow manual deployment
+  # Called by "Build and Push Docker Images" once a version tag's image is pushed
+  workflow_call:
+    inputs:
+      version:
+        description: "Version tag to deploy (e.g. 1.4.0)"
+        required: true
+        type: string
+  workflow_dispatch: # Manual deployment or rollback
+    inputs:
+      version:
+        description: "Version tag to deploy (e.g. 1.4.0)"
+        required: true
+        type: string
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
-    
+
     steps:
       - name: Deploy to VPS
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        env:
+          BIKEMAP_VERSION: ${{ inputs.version }}
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
+          envs: BIKEMAP_VERSION
           script: |
             # Navigate to deployment directory
             cd /opt/bikemap || { echo "Deployment directory not found"; exit 1; }
-            
-            # Download latest docker-compose.yml
-            curl -sSL https://raw.githubusercontent.com/${{ github.repository }}/main/docker-compose.yml -o docker-compose.yml
 
-            # Pull latest Docker images
-            docker compose pull
+            # Download the deployed version's docker-compose.yml
+            curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/${BIKEMAP_VERSION}/docker-compose.yml" -o docker-compose.yml || exit 1
+
+            # Pull the deployed version's Docker images
+            docker compose pull || exit 1
 
             # Stop all services (and containers of services since removed)
             docker compose down --remove-orphans
-            
+
             # Restart services
             docker compose up -d
-            
+
             # Clean up old images
             docker image prune -af --filter "until=24h"
-            
+
             # Show running containers
             docker compose ps

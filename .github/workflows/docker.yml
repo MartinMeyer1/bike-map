@@ -68,3 +68,11 @@ jobs:
           TAGS: ${{ steps.meta-backend.outputs.tags }}
           DIGEST: ${{ steps.build-and-push-backend.outputs.digest }}
         run: echo "${TAGS}" | xargs -I {} cosign sign --yes {}@${DIGEST}
+
+  deploy:
+    needs: build-backend
+    if: startsWith(github.ref, 'refs/tags/')
+    uses: ./.github/workflows/deploy.yml
+    with:
+      version: ${{ github.ref_name }}
+    secrets: inherit
