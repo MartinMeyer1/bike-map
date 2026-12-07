@@ -1,34 +1,46 @@
+import { parseTileUrl, tileUrl } from './archive';
 import type { ContourRequest, ContourResponse } from './contours.worker';
 
 /*
  * Contour line tiles of a terrain archive, read by MapLibre as
- * offline-contours://<terrain file>/{z}/{x}/{y} and traced in
- * contours.worker.ts.
+ * offline-contours://<terrain file>/{z}/{x}/{y}: the page passes each
+ * request to contours.worker.ts, which traces it.
  */
 
+const SCHEME = 'offline-contours';
+
 export function contourTileUrl(dem: string): string {
-  return `offline-contours://${dem}/{z}/{x}/{y}`;
+  return tileUrl(dem, SCHEME);
 }
 
 let worker: Worker | null = null;
 let nextId = 0;
 const pending = new Map<number, (response: ContourResponse) => void>();
 
+/** The contour worker, started at the first tile and again after a failure. */
 function contourWorker(): Worker {
   if (!worker) {
     worker = new Worker(new URL('./contours.worker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }: MessageEvent<ContourResponse>) => pending.get(data.id)?.(data);
+    // A crash, or a script that cannot load: fail the tiles it had, or
+    // MapLibre waits for them forever.
+    worker.onerror = (event) => {
+      worker?.terminate();
+      worker = null;
+      for (const [id, answer] of pending) {
+        answer({ id, error: `Contour worker failed: ${event.message}` });
+      }
+    };
   }
   return worker;
 }
 
 /** The contour tile at an offline-contours:// URL, as a vector tile. */
 export function contourTile(url: string, signal: AbortSignal): Promise<ArrayBuffer> {
-  const match = /^offline-contours:\/\/([^/]+)\/(\d+)\/(\d+)\/(\d+)$/.exec(url);
-  if (!match) {
+  const tile = parseTileUrl(url, SCHEME);
+  if (!tile) {
     return Promise.reject(new Error(`Not a contour tile: ${url}`));
   }
-  const [, dem, z, x, y] = match;
   const id = nextId++;
   const post = (request: ContourRequest) => contourWorker().postMessage(request);
   return new Promise((resolve, reject) => {
@@ -47,6 +59,6 @@ export function contourTile(url: string, signal: AbortSignal): Promise<ArrayBuff
         reject(new Error(response.error));
       }
     });
-    post({ id, dem, z: Number(z), x: Number(x), y: Number(y) });
+    post({ id, dem: tile.file, z: tile.z, x: tile.x, y: tile.y });
   });
 }

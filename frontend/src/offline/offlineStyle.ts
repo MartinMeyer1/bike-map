@@ -1,9 +1,9 @@
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
 import { layers, namedFlavor } from '@protomaps/basemaps';
+import { tileUrl } from './archive';
 import { ASSETS } from './assets';
 import { contourTileUrl } from './contours';
 import type { StoredArea } from './store';
-import { tileUrl } from './tiles';
 
 /*
  * The offline base map's style, built here from the stored archives: the

@@ -9,7 +9,7 @@ import type {
 import { MVTTrail, MVTTrailProperties } from "../types";
 import { useMap } from "../map/useMap";
 import { API_BASE_URL } from "../utils/apiBaseUrl";
-import { tileUrl as offlineTileUrl } from "../offline/tiles";
+import { tileUrl as offlineTileUrl } from "../offline/archive";
 import { useOffline } from "../offline/store";
 import { getLevelColor } from "../utils/colors";
 import {

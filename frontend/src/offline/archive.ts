@@ -1,12 +1,23 @@
 import { PMTiles, type RangeResponse, type Source } from 'pmtiles';
 
 /*
- * Tiles of the stored archives, read from the origin private file system.
- * Free of MapLibre: the contour worker reads terrain through it too.
+ * The stored archives, read from the origin private file system, and the
+ * URLs MapLibre asks their tiles by: <scheme>://<file>/{z}/{x}/{y}. Free of
+ * MapLibre: the contour worker reads terrain through it too.
  */
 
-export function tileUrl(file: string): string {
-  return `offline://${file}/{z}/{x}/{y}`;
+export function tileUrl(file: string, scheme = 'offline'): string {
+  return `${scheme}://${file}/{z}/{x}/{y}`;
+}
+
+/** The file and tile of a tileUrl, or null if the URL is not one of `scheme`. */
+export function parseTileUrl(url: string, scheme = 'offline'): { file: string; z: number; x: number; y: number } | null {
+  const match = /^([a-z-]+):\/\/([^/]+)\/(\d+)\/(\d+)\/(\d+)$/.exec(url);
+  if (!match || match[1] !== scheme) {
+    return null;
+  }
+  const [, , file, z, x, y] = match;
+  return { file, z: Number(z), x: Number(x), y: Number(y) };
 }
 
 /** An OPFS file as a PMTiles source, opened at the first read. */
@@ -28,18 +39,21 @@ class OpfsSource implements Source {
 
 const archives = new Map<string, PMTiles>();
 
+/** A stored archive, opened once per file. */
+export function archive(file: string): PMTiles {
+  let archive = archives.get(file);
+  if (!archive) {
+    archive = new PMTiles(new OpfsSource(file));
+    archives.set(file, archive);
+  }
+  return archive;
+}
+
 /** The tile at an offline:// URL, or null if the archive has none there. */
 export async function readTile(url: string, signal?: AbortSignal): Promise<ArrayBuffer | null> {
-  const match = /^offline:\/\/([^/]+)\/(\d+)\/(\d+)\/(\d+)$/.exec(url);
-  if (!match) {
+  const tile = parseTileUrl(url);
+  if (!tile) {
     throw new Error(`Not an offline tile: ${url}`);
   }
-  const [, name, z, x, y] = match;
-  let archive = archives.get(name);
-  if (!archive) {
-    archive = new PMTiles(new OpfsSource(name));
-    archives.set(name, archive);
-  }
-  const tile = await archive.getZxy(Number(z), Number(x), Number(y), signal);
-  return tile?.data ?? null;
+  return (await archive(tile.file).getZxy(tile.z, tile.x, tile.y, signal))?.data ?? null;
 }

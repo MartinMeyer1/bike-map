@@ -103,9 +103,7 @@ choose, and a cheap freshness check.
   Their URL carries the sprite version (`v4`) of `@protomaps/basemaps`.
 - **Style** (`offline/offlineStyle.ts`): Protomaps layers, hillshade, and
   contours traced by `maplibre-contour` from the terrain archive in our own
-  worker (`offline/contours.worker.ts`, reading OPFS itself): its own worker
-  cannot reach the protocol, and on the page's thread tracing stalled zooms
-  on phones (frames of 150 ms at 6× CPU slowdown), `sparse` so tiles at
+  worker (see Smoothness), `sparse` so tiles at
   the edge of the area still get contours. Attribution "Protomaps ©
   OpenStreetMap, © Mapterhorn".
 - **Area.** The view is the area; the picker counts tiles as the server
@@ -122,6 +120,52 @@ choose, and a cheap freshness check.
   the downloads), draws the stored area and trails only. A launch with no
   network opens on it when an area is stored, without changing the saved
   choice; removing the area puts the default map back.
+
+## Smoothness
+
+The offline map must zoom as smoothly as the online one on a phone. The
+rule: **nothing heavy on the page's thread**, the one that draws the frames
+of a zoom. MapLibre parses and lays out tiles in its own workers; the
+`offline://` handler on the page only reads bytes from OPFS (a few ms).
+
+Contour lines are the heavy part: `maplibre-contour` decodes the terrain
+and traces each tile in 30–67 ms (phone CPU). Its own worker fetches tiles
+with `fetch`, which cannot read `offline://`, so the app ran it on the page
+(`worker: false`), and these tasks bunched between frames. They now run in
+our own worker:
+
+- `offline/contours.worker.ts`: `maplibre-contour`'s `LocalDemManager`
+  (exported, takes a `getTile`) over the terrain archive, read from OPFS
+  directly (`offline/archive.ts`, free of MapLibre, so the worker is 50 kB).
+  Contour spacing per zoom lives here; the terrain's max zoom comes from the
+  archive's header.
+- `offline/contours.ts`: the `offline-contours://` protocol on the page,
+  which only passes requests to the worker and the tiles back. A worker
+  that fails fails its pending tiles and is restarted at the next one.
+- Hillshade reads the terrain through `offline://` itself; MapLibre decodes
+  it in its own workers.
+
+**Measured**, not tested: Playwright renders WebGL in software, where
+frames and page-thread tasks already take 50–260 ms whatever the app
+does, so no budget in CI tells a smooth map from a stalling one. To
+measure a change: a real area (here 11×11 km around Verbier, extracted
+once and served locally to the backend through `OFFLINE_OSM_URL` /
+`OFFLINE_DEM_URL`), Chromium with the GPU on (`--enable-gpu
+--use-angle=vulkan`, check the WebGL renderer), a phone viewport, CPU
+slowed through CDP (`Emulation.setCPUThrottlingRate`, 6), offline, the
+same eight `easeTo` zooms of 800 ms; record the gaps between
+`requestAnimationFrame` callbacks and the time to `idle` after each move.
+Compare variants (layers hidden with `setLayoutProperty`) over a few runs
+each, and attribute with a CPU profile (`Profiler.start`) of a build with
+sourcemaps (`vite build --sourcemap`). `longtask` entries miss the stall:
+it is several tasks under 50 ms in one frame.
+
+| 6× CPU, 8 zooms | frames > 50 ms | longest frame | settled after moves |
+|---|---|---|---|
+| contours on the page's thread | 6–7 | 150–167 ms | 4.0 s |
+| contours in the worker | 0 | 33–50 ms | 3.3 s |
+| no contours | 0 | 33 ms | 3.2 s |
+| hillshade hidden | no change | | |
 
 ## Not kept from `feature/offline-mode`
 

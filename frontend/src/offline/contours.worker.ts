@@ -1,18 +1,16 @@
 /// <reference lib="webworker" />
 import mlcontour from 'maplibre-contour';
-import { readTile, tileUrl } from './archive';
+import { archive, readTile, tileUrl } from './archive';
 
 /*
  * Traces the contour lines of a terrain archive, off the page's thread: a
  * tile takes tens of milliseconds on a phone, and on the page's thread it
- * lands between the frames of a zoom (offline-zoom.e2e.ts). contours.ts
- * passes MapLibre's requests here.
+ * lands between the frames of a zoom (measured in docs/offline-maps.md,
+ * Smoothness). contours.ts passes MapLibre's requests here.
  */
 
 export type ContourRequest = { id: number; dem: string; z: number; x: number; y: number } | { id: number; cancel: true };
 export type ContourResponse = { id: number; data: ArrayBuffer } | { id: number; error: string };
-
-const DEM_MAX_ZOOM = 12; // Mapterhorn
 
 /** [minor, major] contour spacing in metres by zoom; majors are labelled. */
 const THRESHOLDS: Record<number, [number, number]> = {
@@ -31,17 +29,17 @@ function levels(z: number): number[] {
 }
 
 type DemManager = InstanceType<typeof mlcontour.LocalDemManager>;
-const managers = new Map<string, DemManager>();
+const managers = new Map<string, Promise<DemManager>>();
 
 /** The contour generator of a terrain archive, with its tile caches. */
-function manager(dem: string): DemManager {
+function manager(dem: string): Promise<DemManager> {
   let manager = managers.get(dem);
   if (!manager) {
-    manager = new mlcontour.LocalDemManager({
+    manager = archive(dem).getHeader().then(({ maxZoom }) => new mlcontour.LocalDemManager({
       demUrlPattern: tileUrl(dem),
       cacheSize: 100,
       encoding: 'terrarium',
-      maxzoom: DEM_MAX_ZOOM,
+      maxzoom: maxZoom,
       // Past the edge of the stored area there is no terrain: trace with the
       // neighbours that exist rather than fail the edge tiles.
       sparse: true,
@@ -53,7 +51,7 @@ function manager(dem: string): DemManager {
         }
         return { data: new Blob([data]) };
       },
-    });
+    }));
     managers.set(dem, manager);
   }
   return manager;
@@ -71,7 +69,7 @@ worker.onmessage = async ({ data: request }: MessageEvent<ContourRequest>) => {
   const abort = new AbortController();
   running.set(id, abort);
   try {
-    const { arrayBuffer } = await manager(dem).fetchContourTile(
+    const { arrayBuffer } = await (await manager(dem)).fetchContourTile(
       z,
       x,
       y,

@@ -10,8 +10,6 @@ import { contourTile } from './contours';
  * browsers.
  */
 
-export { tileUrl } from './archive';
-
 let registered = false;
 
 /**
