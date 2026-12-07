@@ -1,21 +1,28 @@
 import React, { useEffect, useState } from 'react';
-import type { LngLatBounds } from 'maplibre-gl';
+import type { Map as MapLibreMap } from 'maplibre-gl';
 import { useMap } from '../../map/useMap';
 import { estimate, formatArea, formatBytes } from '../../offline/size';
 import styles from './areaPicker.module.css';
 
 interface AreaPickerProps {
-  /** Whether the trail panel is over the map's left edge, so the bar clears it. */
+  /** Whether the trail panel is over the map's left edge, so the picker leaves it out. */
   hasSidebar: boolean;
   onConfirm: (bbox: string) => void;
   onCancel: () => void;
 }
 
-/** The view as minLon,minLat,maxLon,maxLat, within what the server accepts. */
-function toBbox(bounds: LngLatBounds): string {
+/**
+ * The visible map as minLon,minLat,maxLon,maxLat, within what the server
+ * accepts. The map's left padding is the strip the trail panel hides
+ * (ViewportInsetHandler); the map never rotates or tilts, so two corners do.
+ */
+function toBbox(map: MapLibreMap): string {
+  const { clientWidth, clientHeight } = map.getContainer();
+  const sw = map.unproject([map.getPadding().left ?? 0, clientHeight]);
+  const ne = map.unproject([clientWidth, 0]);
   const lon = (v: number) => Math.min(Math.max(v, -180), 180).toFixed(5);
   const lat = (v: number) => Math.min(Math.max(v, -85.05), 85.05).toFixed(5);
-  return [lon(bounds.getWest()), lat(bounds.getSouth()), lon(bounds.getEast()), lat(bounds.getNorth())].join(',');
+  return [lon(sw.lng), lat(sw.lat), lon(ne.lng), lat(ne.lat)].join(',');
 }
 
 /**
@@ -27,11 +34,15 @@ function toBbox(bounds: LngLatBounds): string {
  */
 export const AreaPicker: React.FC<AreaPickerProps> = ({ hasSidebar, onConfirm, onCancel }) => {
   const map = useMap();
-  const [bbox, setBbox] = useState(() => toBbox(map.getBounds()));
+  const [bbox, setBbox] = useState(() => toBbox(map));
 
   useEffect(() => {
-    const update = () => setBbox(toBbox(map.getBounds()));
+    const update = () => setBbox(toBbox(map));
     map.on('move', update);
+    // Opened while the map loads, the picker mounts with ViewportInsetHandler:
+    // it renders before the padding is set, and that move comes before this
+    // listener.
+    update();
     return () => {
       map.off('move', update);
     };
@@ -42,7 +53,10 @@ export const AreaPicker: React.FC<AreaPickerProps> = ({ hasSidebar, onConfirm, o
   return (
     <>
       {/* Traces the edge of what will be downloaded, which is the view. */}
-      <div className={styles.frame} aria-hidden="true" />
+      <div
+        className={[styles.frame, hasSidebar ? styles.frameBesideSidebar : ''].filter(Boolean).join(' ')}
+        aria-hidden="true"
+      />
 
       <div
         className={[styles.bar, hasSidebar ? styles.besideSidebar : ''].filter(Boolean).join(' ')}

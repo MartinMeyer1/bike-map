@@ -7,6 +7,11 @@
   z-index: var(--z-overlay);
 }
 
+/* What is under the trail panel cannot be seen, so it is not downloaded. */
+.frameBesideSidebar {
+  left: var(--bm-sidebar-width);
+}
+
 .bar {
   position: fixed;
   left: 50%;
@@ -20,12 +25,7 @@
   box-shadow: var(--shadow-float);
 }
 
-/*
- * Centred on the map rather than on the window. The frame above is honest about
- * covering the whole viewport -- the panel is drawn over the map, and what is
- * behind it is downloaded too -- but the bar is a control, and a control half
- * under a panel is a control you cannot reach.
- */
+/* Centred on the map rather than on the window, as the frame is. */
 .besideSidebar {
   left: calc(50% + var(--bm-sidebar-width) / 2);
 }
