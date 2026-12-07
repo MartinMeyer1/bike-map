@@ -276,7 +276,8 @@ Where things are tested:
   run in Chromium only.
 - `frontend/e2e/layout.e2e.ts` — on a small phone and a phone in
   landscape, the map controls, the offline dialog and the area picker are
-  on screen and nothing covers them.
+  on screen and nothing covers them. On desktop, the area picker frames
+  and downloads only the map beside the trail panel.
 - `frontend/e2e/install.e2e.ts` — the app is installable (manifest, icon,
   both offline); iPhone riders in a Safari tab are told to add it to the
   Home Screen.
