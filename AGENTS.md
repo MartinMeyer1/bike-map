@@ -89,7 +89,10 @@ free (304).
 The frontend side (`frontend/src/offline/`, `src/sw.ts`) is described in the
 design note: app shell cached by the service worker, archives in OPFS read
 through a MapLibre `offline://` protocol. WebKit in Playwright has OPFS only
-in a context with a profile on disk (`e2e/app.ts`).
+in a context with a profile on disk (`e2e/app.ts`). Nothing heavy on the
+page's thread: contour lines are traced in `offline/contours.worker.ts`.
+No test can catch a stalling map (Playwright's WebGL is software); measure
+instead, as in the design note's Smoothness section.
 
 ## Domain rules
 
@@ -250,7 +253,8 @@ Where things are tested:
   `apiHandlers/observe*_test.go`, `offline_telemetry_test.go` — what each
   metric counts and with which attributes, the spans and their parents.
 - `frontend/src/**/*.test.ts` — Vitest: GPX round trip, tile feature
-  conversion, geo helpers, `canEditTrail`.
+  conversion, geo helpers, `canEditTrail`, a failed contour worker fails
+  its tiles instead of leaving MapLibre waiting.
 - `frontend/e2e/offline-boot.e2e.ts` — the app opens with no network once
   visited (service worker `src/sw.ts`; the build lists its files in it),
   and keeps the rider signed in; a session the server refuses still ends.

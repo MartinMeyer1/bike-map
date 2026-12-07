@@ -1,6 +1,6 @@
 import { addProtocol } from 'maplibre-gl';
-import { PMTiles, type RangeResponse, type Source } from 'pmtiles';
-import { openFile } from './files';
+import { readTile } from './archive';
+import { contourTile } from './contours';
 
 /*
  * Tiles of the stored archives, read by MapLibre as
@@ -10,48 +10,12 @@ import { openFile } from './files';
  * browsers.
  */
 
-export function tileUrl(file: string): string {
-  return `offline://${file}/{z}/{x}/{y}`;
-}
-
-/** An OPFS file as a PMTiles source, opened at the first read. */
-class OpfsSource implements Source {
-  private file: Promise<File> | null = null;
-
-  constructor(private readonly name: string) {}
-
-  getKey(): string {
-    return this.name;
-  }
-
-  async getBytes(offset: number, length: number): Promise<RangeResponse> {
-    this.file ??= openFile(this.name);
-    const file = await this.file;
-    return { data: await file.slice(offset, offset + length).arrayBuffer() };
-  }
-}
-
-const archives = new Map<string, PMTiles>();
-
-/** The tile at an offline:// URL, or null if the archive has none there. */
-export async function readTile(url: string, signal?: AbortSignal): Promise<ArrayBuffer | null> {
-  const match = /^offline:\/\/([^/]+)\/(\d+)\/(\d+)\/(\d+)$/.exec(url);
-  if (!match) {
-    throw new Error(`Not an offline tile: ${url}`);
-  }
-  const [, name, z, x, y] = match;
-  let archive = archives.get(name);
-  if (!archive) {
-    archive = new PMTiles(new OpfsSource(name));
-    archives.set(name, archive);
-  }
-  const tile = await archive.getZxy(Number(z), Number(x), Number(y), signal);
-  return tile?.data ?? null;
-}
-
 let registered = false;
 
-/** Lets MapLibre read offline:// tiles. Before the first map; idempotent. */
+/**
+ * Lets MapLibre read offline:// tiles and offline-contours:// contour lines.
+ * Before the first map; idempotent.
+ */
 export function registerOfflineTiles(): void {
   if (registered) {
     return;
@@ -62,4 +26,5 @@ export function registerOfflineTiles(): void {
     // so raster tiles are not asked for outside it.
     data: (await readTile(params.url, abort.signal)) ?? new ArrayBuffer(0),
   }));
+  addProtocol('offline-contours', async (params, abort) => ({ data: await contourTile(params.url, abort.signal) }));
 }
