@@ -78,8 +78,8 @@ export const BaseMapModal: React.FC<BaseMapModalProps> = ({
           * The stored map is chosen like the others, once an area is stored;
           * its settings (what is stored) sit beside it.
           */}
-        <section>
-          <h4 className={styles.heading}>WITHOUT A CONNECTION</h4>
+        <section aria-label="Offline">
+          <h4 className={styles.heading}>OFFLINE</h4>
 
           <div className={styles.options}>
             <button
@@ -92,7 +92,7 @@ export const BaseMapModal: React.FC<BaseMapModalProps> = ({
               title={area ? undefined : 'Download an area in the settings first'}
               onClick={() => choose('osm-offline')}
             >
-              OFFLINE
+              {BASE_MAPS['osm-offline'].variant}
             </button>
             <button
               type="button"

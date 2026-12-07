@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { mapReady, openOfflineSettings, signIn, test } from './app';
+import { mapReady, offlineBaseMap, openOfflineSettings, signIn, test } from './app';
 
 /*
  * How the offline screens look, per device, against reference images
@@ -19,8 +19,7 @@ test('offline screens look as designed', async ({ page, request }) => {
   await page.addStyleTag({ content: '.maplibregl-canvas { visibility: hidden !important; }' });
   const options = { mask: [page.locator('section').filter({ hasText: 'STORAGE' })] };
 
-  await page.getByTitle('Base map').click();
-  await expect(page.getByRole('button', { name: 'OFFLINE', exact: true })).toBeDisabled();
+  await expect(await offlineBaseMap(page)).toBeDisabled();
   await expect(page).toHaveScreenshot('base-map-picker.png', options);
   await page.getByRole('button', { name: 'Close modal' }).click();
 
