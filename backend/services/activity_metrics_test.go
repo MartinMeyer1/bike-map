@@ -124,7 +124,7 @@ func TestOAuth2LoginsAndSignupsAreCounted(t *testing.T) {
 // are read from PocketBase at each collection.
 func TestTrailAndUserTotalsAreGauged(t *testing.T) {
 	m := telemetrytest.NewMetrics(t)
-	reg, err := RegisterGauges(newAccessTestApp(t), NewMVTService())
+	reg, err := RegisterGauges(newAccessTestApp(t), NewMVTService(), "")
 	if err != nil {
 		t.Fatal(err)
 	}

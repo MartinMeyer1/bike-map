@@ -3,9 +3,13 @@ package services
 import (
 	"context"
 	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
 )
 
@@ -48,6 +52,15 @@ var (
 	authLogins, _ = meter.Int64Counter("bikemap.auth.logins",
 		metric.WithUnit("{login}"), metric.WithDescription("Sign-ins, by provider."))
 
+	diskFree, _ = meter.Int64ObservableGauge("bikemap.disk.free",
+		metric.WithUnit("By"), metric.WithDescription("Free space of the filesystem holding pb_data."))
+	diskTotal, _ = meter.Int64ObservableGauge("bikemap.disk.total",
+		metric.WithUnit("By"), metric.WithDescription("Size of the filesystem holding pb_data."))
+	dbSize, _ = meter.Int64ObservableGauge("bikemap.db.size",
+		metric.WithUnit("By"), metric.WithDescription("Size of a SQLite database with its WAL, by db (pocketbase, tile_index)."))
+	storageSize, _ = meter.Int64ObservableGauge("bikemap.storage.size",
+		metric.WithUnit("By"), metric.WithDescription("Size of the files stored by PocketBase (GPX)."))
+
 	demRequestDuration, _ = meter.Float64Histogram("bikemap.dem.request.duration",
 		metric.WithUnit("s"), metric.WithDescription("Time to look up the elevations of one GPX in the elevation model, by result."),
 		metric.WithExplicitBucketBoundaries(0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30))
@@ -56,11 +69,32 @@ var (
 )
 
 // RegisterGauges observes the gauges read from the app's state at each
-// collection.
-func RegisterGauges(app core.App, cache *MVTMemoryStorage) (metric.Registration, error) {
+// collection (every minute): counts, and sizes on disk. tileIndex is the
+// tile generator's SQLite file.
+func RegisterGauges(app core.App, cache *MVTMemoryStorage, tileIndex string) (metric.Registration, error) {
 	return meter.RegisterCallback(func(_ context.Context, o metric.Observer) error {
 		o.ObserveInt64(tilesCached, int64(cache.Len()))
 		var errs []error
+
+		if free, total, err := diskSpace(app.DataDir()); err != nil {
+			errs = append(errs, err)
+		} else {
+			o.ObserveInt64(diskFree, free)
+			o.ObserveInt64(diskTotal, total)
+		}
+		dbs := map[string]string{"pocketbase": filepath.Join(app.DataDir(), "data.db")}
+		if tileIndex != "" {
+			dbs["tile_index"] = tileIndex
+		}
+		for name, path := range dbs {
+			o.ObserveInt64(dbSize, fileSize(path)+fileSize(path+"-wal"), metric.WithAttributes(attribute.String("db", name)))
+		}
+		if size, err := dirSize(filepath.Join(app.DataDir(), "storage")); err != nil {
+			errs = append(errs, err)
+		} else {
+			o.ObserveInt64(storageSize, size)
+		}
+
 		for gauge, collection := range map[metric.Int64Observable]string{trailsTotal: "trails", usersTotal: "users"} {
 			n, err := app.CountRecords(collection)
 			if err != nil {
@@ -70,5 +104,36 @@ func RegisterGauges(app core.App, cache *MVTMemoryStorage) (metric.Registration,
 			o.ObserveInt64(gauge, n)
 		}
 		return errors.Join(errs...)
-	}, tilesCached, trailsTotal, usersTotal)
+	}, tilesCached, trailsTotal, usersTotal, diskFree, diskTotal, dbSize, storageSize)
+}
+
+// fileSize is the size of a file, 0 if there is none.
+func fileSize(path string) int64 {
+	info, err := os.Stat(path)
+	if err != nil {
+		return 0
+	}
+	return info.Size()
+}
+
+// dirSize is the size of the files under dir, 0 if there is no dir yet.
+func dirSize(dir string) (int64, error) {
+	var size int64
+	err := filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.Type().IsRegular() {
+			info, err := d.Info()
+			if err != nil {
+				return err
+			}
+			size += info.Size()
+		}
+		return nil
+	})
+	if errors.Is(err, fs.ErrNotExist) {
+		return 0, nil
+	}
+	return size, err
 }

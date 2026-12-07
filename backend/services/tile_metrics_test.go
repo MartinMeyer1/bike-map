@@ -66,7 +66,7 @@ func TestTileRendersAreMeasured(t *testing.T) {
 // follows the cache.
 func TestInvalidatedTilesAreCountedAndCachedTilesGauged(t *testing.T) {
 	cache := NewMVTService()
-	reg, err := RegisterGauges(newAccessTestApp(t), cache)
+	reg, err := RegisterGauges(newAccessTestApp(t), cache, "")
 	if err != nil {
 		t.Fatal(err)
 	}

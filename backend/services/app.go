@@ -74,7 +74,8 @@ func (a *AppService) initializeServices() error {
 	var err error
 	dataDir, _ := filepath.Abs(a.app.DataDir())
 	tileDB := fmt.Sprintf("bikemap-trails-%08x.db", crc32.ChecksumIEEE([]byte(dataDir)))
-	a.tileGenerator, err = NewMVTGeneratorSQLite(filepath.Join(os.TempDir(), tileDB))
+	tileIndex := filepath.Join(os.TempDir(), tileDB)
+	a.tileGenerator, err = NewMVTGeneratorSQLite(tileIndex)
 	if err != nil {
 		// Without it there are no tiles and the map is empty: fail so the
 		// process exits and Docker restarts it, rather than run on silently.
@@ -126,7 +127,7 @@ func (a *AppService) initializeServices() error {
 	a.offlineHandler = apiHandlers.NewOfflineHandler(offlineSources(telemetry.HTTPClient(), a.config.Offline), offlineLimits)
 	a.healthHandler = apiHandlers.NewHealthHandler(healthChecks(a.app, a.tileGenerator))
 
-	if _, err := RegisterGauges(a.app, a.mvtService); err != nil {
+	if _, err := RegisterGauges(a.app, a.mvtService, tileIndex); err != nil {
 		return fmt.Errorf("gauges: %w", err)
 	}
 
