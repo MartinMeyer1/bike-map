@@ -1,16 +1,27 @@
 package main
 
 import (
+	"context"
 	"log"
+	"os"
+	"time"
 
 	"bike-map/config"
 	"bike-map/services"
+	"bike-map/telemetry"
 
 	"ganigeorgiev.com/pocketbase/pocketbase"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 func main() {
+	// Telemetry first, so that everything below is traced and logged by it.
+	// No-op unless OTEL_EXPORTER_OTLP_ENDPOINT (or a per-signal one) is set.
+	shutdownTelemetry, err := telemetry.Setup(context.Background(), os.Stdout)
+	if err != nil {
+		log.Fatalf("Invalid telemetry configuration: %v", err)
+	}
+
 	// Load configuration
 	cfg := config.Load()
 	if err := cfg.Validate(); err != nil {
@@ -25,7 +36,6 @@ func main() {
 	if err != nil {
 		log.Fatalf("Failed to initialize application service: %v", err)
 	}
-	defer appService.Close()
 
 	// Setup PocketBase hooks
 	appService.SetupHooks()
@@ -50,9 +60,17 @@ func main() {
 		return e.Next()
 	})
 
-	// Start the application
+	// Start the application. It returns once PocketBase has stopped serving
+	// (SIGTERM included): then the last spans, metrics and logs are flushed.
 	log.Printf("Starting BikeMap backend server")
-	if err := app.Start(); err != nil {
+	err = app.Start()
+	appService.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := shutdownTelemetry(ctx); err != nil {
+		log.Printf("Telemetry shutdown: %v", err)
+	}
+	if err != nil {
 		log.Fatal(err)
 	}
 }
