@@ -135,6 +135,16 @@ func (g *MVTGeneratorSQLite) GetMinZoom() int { return g.minZoom }
 // GetMaxZoom returns the maximum zoom level for MVT tiles
 func (g *MVTGeneratorSQLite) GetMaxZoom() int { return g.maxZoom }
 
+// Ping fails if the tile index cannot be read.
+func (g *MVTGeneratorSQLite) Ping(ctx context.Context) error {
+	var n int
+	err := g.db.QueryRowContext(ctx, "SELECT 1 FROM trail_tiles LIMIT 1").Scan(&n)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil // no trail yet
+	}
+	return err
+}
+
 // Close closes the database
 func (g *MVTGeneratorSQLite) Close() error { return g.db.Close() }
 

@@ -42,6 +42,7 @@ type AppService struct {
 	trailArchiveHandler *apiHandlers.TrailArchiveHandler
 	frontendHandler     *apiHandlers.FrontendHandler
 	offlineHandler      *apiHandlers.OfflineHandler
+	healthHandler       *apiHandlers.HealthHandler
 }
 
 // NewAppService creates a new application service with all dependencies properly wired
@@ -123,6 +124,7 @@ func (a *AppService) initializeServices() error {
 	a.metaHandler = apiHandlers.NewMetaHandler(a.app, a.config.Server.PublicURL)
 	a.frontendHandler = apiHandlers.NewFrontendHandler(a.config.Server.FrontendDir)
 	a.offlineHandler = apiHandlers.NewOfflineHandler(offlineSources(&http.Client{}, a.config.Offline), offlineLimits)
+	a.healthHandler = apiHandlers.NewHealthHandler(healthChecks(a.app, a.tileGenerator))
 
 	return nil
 }
@@ -169,6 +171,8 @@ func (a *AppService) SetupHooks() {
 
 // SetupRoutes configures all HTTP routes
 func (a *AppService) SetupRoutes(e *core.ServeEvent) {
+	a.healthHandler.SetupRoutes(e)
+
 	if a.metaHandler != nil {
 		a.metaHandler.SetupRoutes(e)
 	}
@@ -218,4 +222,16 @@ func (a *AppService) Close() error {
 	}
 
 	return nil
+}
+
+// healthChecks are what the backend cannot serve without: PocketBase's
+// database, and the tile index (no tiles, an empty map).
+func healthChecks(app core.App, tiles *MVTGeneratorSQLite) map[string]apiHandlers.HealthCheck {
+	return map[string]apiHandlers.HealthCheck{
+		"database": func(ctx context.Context) error {
+			_, err := app.DB().NewQuery("SELECT 1").WithContext(ctx).Execute()
+			return err
+		},
+		"tile_index": tiles.Ping,
+	}
 }
