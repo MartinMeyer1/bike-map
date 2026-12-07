@@ -25,8 +25,8 @@ function idsInGroup(group: BaseMapGroup): BaseMapId[] {
 /**
  * The base map picker.
  *
- * A modal rather than the button's old binary flip: six maps do not toggle. One
- * section per provider, the same three forms across each, so the buttons carry
+ * A modal rather than the button's old binary flip: five maps do not toggle. One
+ * section per provider, the same two forms across each, so the buttons carry
  * only what varies between them -- and the one in use is filled with ink rather
  * than marked beside.
  */
@@ -78,8 +78,8 @@ export const BaseMapModal: React.FC<BaseMapModalProps> = ({
           * The stored map is chosen like the others, once an area is stored;
           * its settings (what is stored) sit beside it.
           */}
-        <section>
-          <h4 className={styles.heading}>WITHOUT A CONNECTION</h4>
+        <section aria-label="Offline">
+          <h4 className={styles.heading}>OFFLINE</h4>
 
           <div className={styles.options}>
             <button
@@ -92,7 +92,7 @@ export const BaseMapModal: React.FC<BaseMapModalProps> = ({
               title={area ? undefined : 'Download an area in the settings first'}
               onClick={() => choose('osm-offline')}
             >
-              OFFLINE
+              {BASE_MAPS['osm-offline'].variant}
             </button>
             <button
               type="button"

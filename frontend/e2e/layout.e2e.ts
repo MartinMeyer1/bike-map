@@ -1,5 +1,5 @@
 import { expect, type Locator } from '@playwright/test';
-import { mapReady, signIn, test } from './app';
+import { mapReady, offlineBaseMap, signIn, test } from './app';
 
 /**
  * Entirely on screen and the one thing a tap there hits: nothing (another
@@ -32,8 +32,7 @@ for (const [screen, size] of Object.entries(screens)) {
     await expectReachable(page.getByTitle('Base map'));
     await expectReachable(page.getByTitle('Click to get current location'));
 
-    await page.getByTitle('Base map').click();
-    await expectReachable(page.getByRole('button', { name: 'OFFLINE', exact: true }));
+    await expectReachable(await offlineBaseMap(page));
     await page.getByRole('button', { name: 'Offline settings' }).click();
     // The dialog may scroll; each control must be reachable once there.
     for (const control of [

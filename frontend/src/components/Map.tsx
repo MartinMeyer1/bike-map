@@ -273,12 +273,8 @@ function Map({
       // to undo either, so a stray two-finger twist would leave the map askew
       // with no way back.
       //
-      // maxPitch is what holds that for the 3D base maps as well. They carry
-      // real terrain, but the map is only ever read from straight above -- what
-      // the elevation buys there is the parallax high ground picks up as the
-      // map is panned, not a view from the side. Pinning the ceiling rather
-      // than only the gestures means nothing can tilt it: not a keypress, not
-      // an easeTo, not a control added later.
+      // Pinning maxPitch rather than only the gestures means nothing can tilt
+      // it: not a keypress, not an easeTo, not a control added later.
       pitch: 0,
       bearing: 0,
       maxPitch: 0,

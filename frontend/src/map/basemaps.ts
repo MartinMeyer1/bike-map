@@ -8,33 +8,22 @@
  * `vectorStyle.ts` before the map is ever shown it. Switching between them is a
  * real `setStyle`, not the visibility flip this used to be.
  *
- * Each provider is offered in the same three forms -- raster, vector, and vector
- * on terrain -- which is what the picker's three buttons per section are.
+ * Each provider is offered in the same two forms -- raster and vector -- which
+ * is what the picker's two buttons per section are.
  */
 
 export type BaseMapId =
   | "swisstopo-raster"
   | "swisstopo-vector"
-  | "swisstopo-3d"
   | "osm-raster"
   | "osm-vector"
-  | "osm-3d"
   | "osm-offline";
 
 export type BaseMapGroup = "Swisstopo" | "OpenStreetMap" | "Offline";
 
 export type BaseMapSource =
   | { kind: "raster"; tiles: string[]; attribution: string }
-  | {
-      kind: "vector";
-      styleUrl: string;
-      /**
-       * Whether the style should end up with a `terrain` block. The maptoolkit
-       * `-3d` styles arrive with one; swisstopo's never does, and has no DEM of
-       * its own to point at, so `vectorStyle.ts` injects the shared one.
-       */
-      terrain: boolean;
-    }
+  | { kind: "vector"; styleUrl: string }
   /**
    * Built in the browser from the stored archives (offline/offlineStyle.ts)
    * rather than fetched: nothing to configure here.
@@ -42,10 +31,10 @@ export type BaseMapSource =
   | { kind: "offline" };
 
 /**
- * The forms each provider is offered in, and the picker's button text;
- * "Offline" is the stored area's.
+ * The forms each provider is offered in, and the picker's button text; the
+ * stored area is a vector map too.
  */
-export type BaseMapVariant = "Raster" | "Vector" | "3D" | "Offline";
+export type BaseMapVariant = "Raster" | "Vector";
 
 export interface BaseMapDef {
   id: BaseMapId;
@@ -79,19 +68,6 @@ export const BASE_MAPS: Record<BaseMapId, BaseMapDef> = {
       kind: "vector",
       styleUrl:
         "https://vectortiles.geo.admin.ch/styles/ch.swisstopo.lightbasemap.vt/style.json",
-      terrain: false,
-    },
-  },
-  "swisstopo-3d": {
-    id: "swisstopo-3d",
-    group: "Swisstopo",
-    variant: "3D",
-    maxzoom: 18,
-    source: {
-      kind: "vector",
-      styleUrl:
-        "https://vectortiles.geo.admin.ch/styles/ch.swisstopo.lightbasemap.vt/style.json",
-      terrain: true,
     },
   },
   "osm-raster": {
@@ -117,26 +93,14 @@ export const BASE_MAPS: Record<BaseMapId, BaseMapDef> = {
     source: {
       kind: "vector",
       styleUrl: "https://styles.maptoolkit.org/summer.json",
-      terrain: false,
     },
   },
   "osm-offline": {
     id: "osm-offline",
     group: "Offline",
-    variant: "Offline",
+    variant: "Vector",
     maxzoom: 18,
     source: { kind: "offline" },
-  },
-  "osm-3d": {
-    id: "osm-3d",
-    group: "OpenStreetMap",
-    variant: "3D",
-    maxzoom: 18,
-    source: {
-      kind: "vector",
-      styleUrl: "https://styles.maptoolkit.org/summer-3d.json",
-      terrain: true,
-    },
   },
 };
 
@@ -164,6 +128,9 @@ export const MAX_ZOOM = Math.max(
 const LEGACY_BASE_MAP_IDS: Record<string, BaseMapId> = {
   swisstopo: "swisstopo-raster",
   osm: "osm-raster",
+  // The 3D maps, since removed: the same style without the terrain.
+  "swisstopo-3d": "swisstopo-vector",
+  "osm-3d": "osm-vector",
 };
 
 export function normalizeBaseMapId(saved: string | null): BaseMapId {

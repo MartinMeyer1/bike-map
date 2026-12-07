@@ -167,5 +167,5 @@ export async function downloadTestArea(page: Page): Promise<void> {
 /** The Offline choice of the base map picker, the picker open. */
 export async function offlineBaseMap(page: Page): Promise<Locator> {
   await page.getByTitle('Base map').click();
-  return page.getByRole('button', { name: 'OFFLINE', exact: true });
+  return page.getByRole('region', { name: 'Offline' }).getByRole('button', { name: 'Vector', exact: true });
 }
