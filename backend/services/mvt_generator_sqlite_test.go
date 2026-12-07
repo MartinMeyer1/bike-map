@@ -163,6 +163,31 @@ func TestTileDrawsTheTrailWhereTheGPXSaysItIs(t *testing.T) {
 	}
 }
 
+// Every layer says it follows the vector tile spec v2, as its geometry does:
+// MapLibre warns in the console for each layer of another version.
+func TestTileLayersAreSpecV2(t *testing.T) {
+	g := tileDB(t)
+	if err := g.CreateTrail(context.Background(), trailOn(t, "lausanne", lausanneTrack)); err != nil {
+		t.Fatal(err)
+	}
+	data, err := g.GetTile(context.Background(), tileOf(lausanneTrack[0], 12))
+	if err != nil {
+		t.Fatal(err)
+	}
+	layers, err := mvt.Unmarshal(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(layers) != 2 {
+		t.Fatalf("tile has %d layers, want trails and trail_endpoints", len(layers))
+	}
+	for _, l := range layers {
+		if l.Version != 2 {
+			t.Errorf("layer %q has version %d, want 2", l.Name, l.Version)
+		}
+	}
+}
+
 // findTrailById in the frontend relies on this: whichever tile a start or end
 // marker lands in also carries the full trail line.
 func TestEveryTileWithAMarkerAlsoHasItsLine(t *testing.T) {
