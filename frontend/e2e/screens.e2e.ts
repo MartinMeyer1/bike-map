@@ -29,7 +29,11 @@ test('offline screens look as designed', async ({ page, request }) => {
   await expect(page).toHaveScreenshot('offline-dialog.png', options);
 
   await page.getByRole('button', { name: 'CHOOSE AREA' }).click();
+  // The figures follow the map through a React render: under load the
+  // screenshot could catch those of the view before the jump.
+  const area = page.getByRole('dialog', { name: 'Choose an area to download' }).getByText(/km²/);
+  const before = await area.textContent();
   await page.evaluate(() => window.__map.jumpTo({ center: [7.306, 46.104], zoom: 14 }));
-  await expect(page.getByRole('button', { name: 'USE THIS VIEW' })).toBeVisible();
+  await expect(area).not.toHaveText(before ?? '');
   await expect(page).toHaveScreenshot('area-picker.png', options);
 });
