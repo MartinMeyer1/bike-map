@@ -6,10 +6,6 @@ async function root(): Promise<FileSystemDirectoryHandle> {
   return navigator.storage.getDirectory();
 }
 
-export async function openFile(name: string): Promise<File> {
-  return (await (await root()).getFileHandle(name)).getFile();
-}
-
 /**
  * Deletes the files of these kinds (name prefixes) that the state no longer
  * points to: replaced archives, and the partial file of a failed download.

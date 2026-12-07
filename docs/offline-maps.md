@@ -102,8 +102,10 @@ choose, and a cheap freshness check.
   answers from, and any other range the map asks for online is kept too.
   Their URL carries the sprite version (`v4`) of `@protomaps/basemaps`.
 - **Style** (`offline/offlineStyle.ts`): Protomaps layers, hillshade, and
-  contours traced by `maplibre-contour` from the terrain archive, on the
-  page's thread (its worker cannot reach the protocol), `sparse` so tiles at
+  contours traced by `maplibre-contour` from the terrain archive in our own
+  worker (`offline/contours.worker.ts`, reading OPFS itself): its own worker
+  cannot reach the protocol, and on the page's thread tracing stalled zooms
+  on phones (frames of 150 ms at 6× CPU slowdown), `sparse` so tiles at
   the edge of the area still get contours. Attribution "Protomaps ©
   OpenStreetMap, © Mapterhorn".
 - **Area.** The view is the area; the picker counts tiles as the server
