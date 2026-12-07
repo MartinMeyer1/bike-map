@@ -13,6 +13,7 @@ import (
 
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"go.opentelemetry.io/otel/codes"
 )
 
 // HookManagerService manages all PocketBase event hooks with proper decoupling
@@ -91,7 +92,7 @@ func (h *HookManagerService) setupTrailHooks(app core.App) {
 	// Trail creation request validation
 	app.OnRecordCreateRequest().BindFunc(func(e *core.RecordRequestEvent) error {
 		if e.Collection.Name == "trails" {
-			if err := validateUploadedGPX(e.Record); err != nil {
+			if err := validateUploadedGPX(e.Request.Context(), e.Record); err != nil {
 				return err
 			}
 			if h.elevations != nil {
@@ -124,7 +125,7 @@ func (h *HookManagerService) setupTrailHooks(app core.App) {
 	// it and becomes its owner.
 	app.OnRecordUpdateRequest().BindFunc(func(e *core.RecordRequestEvent) error {
 		if e.Collection.Name == "trails" {
-			if err := validateUploadedGPX(e.Record); err != nil {
+			if err := validateUploadedGPX(e.Request.Context(), e.Record); err != nil {
 				return err
 			}
 			if h.elevations != nil {
@@ -290,8 +291,14 @@ func (h *HookManagerService) setupFileDownloadHooks(app core.App) {
 // validateUploadedGPX refuses a GPX file, newly uploaded to a trail, that the
 // tile pipeline cannot turn into a line: the trail would exist in PocketBase
 // but never appear on the map.
-func validateUploadedGPX(record *core.Record) error {
-	for _, file := range record.GetUnsavedFiles("file") {
+func validateUploadedGPX(ctx context.Context, record *core.Record) error {
+	files := record.GetUnsavedFiles("file")
+	if len(files) == 0 {
+		return nil
+	}
+	_, span := tracer.Start(ctx, "gpx.validate")
+	defer span.End()
+	for _, file := range files {
 		reader, err := file.Reader.Open()
 		if err != nil {
 			return apis.NewBadRequestError("Could not read the GPX file.", nil)
@@ -302,6 +309,7 @@ func validateUploadedGPX(record *core.Record) error {
 			return apis.NewBadRequestError("Could not read the GPX file.", nil)
 		}
 		if _, err := utils.ParseGPXFile(data); err != nil {
+			span.SetStatus(codes.Error, err.Error())
 			return apis.NewBadRequestError("The GPX file contains no usable track: "+err.Error(), nil)
 		}
 	}

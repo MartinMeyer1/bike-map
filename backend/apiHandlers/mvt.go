@@ -1,7 +1,6 @@
 package apiHandlers
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -66,7 +65,7 @@ func (h *MVTHandler) handleMVTRequestWithPath(re *core.RequestEvent) error {
 	coords := entities.TileCoordinates{X: x, Y: y, Z: z}
 
 	// Get tile from cache (handles generation logic internally)
-	data, err := h.cache.GetTile(context.Background(), coords)
+	data, err := h.cache.GetTile(re.Request.Context(), coords)
 	if err != nil {
 		re.Response.WriteHeader(http.StatusBadRequest)
 		re.Response.Write([]byte(err.Error()))

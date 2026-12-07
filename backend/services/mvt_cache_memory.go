@@ -48,7 +48,7 @@ func (m *MVTMemoryStorage) GetMaxZoom() int {
 }
 
 // GetTile retrieves a tile, requesting generation if needed
-func (m *MVTMemoryStorage) GetTile(_ context.Context, c entities.TileCoordinates) ([]byte, error) {
+func (m *MVTMemoryStorage) GetTile(ctx context.Context, c entities.TileCoordinates) ([]byte, error) {
 	if c.Z < m.minZoom || c.Z > m.maxZoom {
 		return nil, fmt.Errorf("zoom level %d out of range [%d, %d]", c.Z, m.minZoom, m.maxZoom)
 	}
@@ -65,7 +65,7 @@ func (m *MVTMemoryStorage) GetTile(_ context.Context, c entities.TileCoordinates
 	case interfaces.TileInvalidated:
 		// Request priority generation
 		if m.tileRequester != nil {
-			newData, err := m.tileRequester.RequestTile(c)
+			newData, err := m.tileRequester.RequestTile(ctx, c)
 			if err != nil {
 				// Timeout - return stale data if available
 				if len(data) > 0 {

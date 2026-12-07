@@ -6,13 +6,13 @@ import (
 	"fmt"
 	"hash/crc32"
 	"log"
-	"net/http"
 	"os"
 	"path/filepath"
 
 	"bike-map/apiHandlers"
 	"bike-map/config"
 	"bike-map/dem"
+	"bike-map/telemetry"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
@@ -108,7 +108,7 @@ func (a *AppService) initializeServices() error {
 	}
 
 	// Elevations of uploaded GPX come from the same terrain as offline maps.
-	a.elevations = dem.Source{Client: &http.Client{}, URL: cmp.Or(a.config.Offline.DEMURL, mapterhornPlanet)}
+	a.elevations = dem.Source{Client: telemetry.HTTPClient(), URL: cmp.Or(a.config.Offline.DEMURL, mapterhornPlanet)}
 
 	// Initialize hook manager service
 	a.hookManagerService = NewHookManagerService(
@@ -123,7 +123,7 @@ func (a *AppService) initializeServices() error {
 	}
 	a.metaHandler = apiHandlers.NewMetaHandler(a.app, a.config.Server.PublicURL)
 	a.frontendHandler = apiHandlers.NewFrontendHandler(a.config.Server.FrontendDir)
-	a.offlineHandler = apiHandlers.NewOfflineHandler(offlineSources(&http.Client{}, a.config.Offline), offlineLimits)
+	a.offlineHandler = apiHandlers.NewOfflineHandler(offlineSources(telemetry.HTTPClient(), a.config.Offline), offlineLimits)
 	a.healthHandler = apiHandlers.NewHealthHandler(healthChecks(a.app, a.tileGenerator))
 
 	return nil
@@ -171,6 +171,7 @@ func (a *AppService) SetupHooks() {
 
 // SetupRoutes configures all HTTP routes
 func (a *AppService) SetupRoutes(e *core.ServeEvent) {
+	apiHandlers.ObserveRequests(e)
 	a.healthHandler.SetupRoutes(e)
 
 	if a.metaHandler != nil {

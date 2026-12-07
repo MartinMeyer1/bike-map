@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -12,10 +12,14 @@ import (
 	"time"
 
 	"bike-map/pmtiles"
+	"bike-map/telemetry"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/router"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // OfflineSource resolves the URL of a remote PMTiles archive.
@@ -44,7 +48,7 @@ func NewOfflineHandler(sources map[string]OfflineSource, limits OfflineLimits) *
 	return &OfflineHandler{
 		sources: sources,
 		limits:  limits,
-		client:  &http.Client{},
+		client:  telemetry.HTTPClient(),
 		gate:    newExtractGate(limits.Slots, limits.PerHour),
 	}
 }
@@ -68,11 +72,19 @@ func (h *OfflineHandler) SetupRoutes(e *core.ServeEvent) {
 // extract streams the extract to w and returns 200, or returns the status
 // and the reason it refused. Once the status is 200 the response is
 // underway; a failure then cuts it short of its Content-Length.
-func (h *OfflineHandler) extract(ctx context.Context, userID, source, bboxParam string, w http.ResponseWriter) (int, error) {
+func (h *OfflineHandler) extract(ctx context.Context, userID, source, bboxParam string, w http.ResponseWriter) (status int, err error) {
 	resolve, ok := h.sources[source]
 	if !ok {
 		return http.StatusNotFound, fmt.Errorf("unknown source %q", source)
 	}
+	ctx, span := tracer.Start(ctx, "offline.extract", trace.WithAttributes(attribute.String("offline.source", source)))
+	defer func() {
+		span.SetAttributes(attribute.Int("offline.status", status))
+		if status >= 500 || (status == http.StatusOK && err != nil) {
+			span.SetStatus(codes.Error, err.Error())
+		}
+		span.End()
+	}()
 	bbox, err := pmtiles.ParseBbox(bboxParam)
 	if err != nil {
 		return http.StatusBadRequest, err
@@ -96,7 +108,7 @@ func (h *OfflineHandler) extract(ctx context.Context, userID, source, bboxParam 
 
 	url, err := resolve(ctx)
 	if err != nil {
-		log.Printf("offline %s: resolve source: %v", source, err)
+		slog.ErrorContext(ctx, "offline: resolve source", "source", source, "error", err)
 		return http.StatusBadGateway, errors.New("the map source is unavailable")
 	}
 	plan, err := pmtiles.Plan(ctx, h.client, url, bbox, h.limits.Extract)
@@ -104,20 +116,21 @@ func (h *OfflineHandler) extract(ctx context.Context, userID, source, bboxParam 
 		return http.StatusUnprocessableEntity, errors.New("area too large, choose a smaller one")
 	}
 	if err != nil {
-		log.Printf("offline %s: plan %s: %v", source, bboxParam, err)
+		slog.ErrorContext(ctx, "offline: plan", "source", source, "error", err)
 		return http.StatusBadGateway, errors.New("the map source is unavailable")
 	}
 
 	// The server's own write timeout (5 min) would cut a slow phone short.
 	if err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(h.limits.Timeout)); err != nil && !errors.Is(err, http.ErrNotSupported) {
-		log.Printf("offline: write deadline: %v", err)
+		slog.ErrorContext(ctx, "offline: write deadline", "error", err)
 	}
 	w.Header().Set("Content-Type", "application/vnd.pmtiles")
 	w.Header().Set("Content-Length", strconv.FormatInt(plan.Size(), 10))
 	w.Header().Set("Cache-Control", "no-store")
+	span.SetAttributes(attribute.Int64("offline.bytes", plan.Size()))
 	w.WriteHeader(http.StatusOK)
 	if err := plan.Stream(ctx, w); err != nil {
-		log.Printf("offline %s: stream %s: %v", source, bboxParam, err)
+		slog.ErrorContext(ctx, "offline: stream", "source", source, "error", err)
 		return http.StatusOK, err
 	}
 	return http.StatusOK, nil

@@ -40,7 +40,10 @@ func (f *fakeGenerator) put(id string, tiles ...entities.TileCoordinates) {
 	f.trails[id] = tiles
 }
 
-func (f *fakeGenerator) GetTile(_ context.Context, c entities.TileCoordinates) ([]byte, error) {
+func (f *fakeGenerator) GetTile(ctx context.Context, c entities.TileCoordinates) ([]byte, error) {
+	if err := ctx.Err(); err != nil { // as the SQLite generator
+		return nil, err
+	}
 	f.mu.Lock()
 	var ids []string
 	for id, tiles := range f.trails {

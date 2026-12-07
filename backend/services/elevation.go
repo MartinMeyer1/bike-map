@@ -11,6 +11,9 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/filesystem"
 	"github.com/paulmach/orb"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // ElevationSource gives the ground elevation of points: dem.Source.
@@ -28,10 +31,13 @@ func withDEMElevations(ctx context.Context, src ElevationSource, gpx []byte) ([]
 	if err != nil {
 		return nil, err
 	}
+	ctx, span := tracer.Start(ctx, "elevation.lookup", trace.WithAttributes(attribute.Int("gpx.points", len(points))))
+	defer span.End()
 	ctx, cancel := context.WithTimeout(ctx, elevationTimeout)
 	defer cancel()
 	elevations, err := src.Elevations(ctx, points)
 	if err != nil {
+		span.SetStatus(codes.Error, err.Error())
 		return nil, err
 	}
 	return utils.SetTrackElevations(gpx, elevations)
