@@ -17,18 +17,15 @@ import (
 
 var (
 	tracer = otel.Tracer("bike-map/apiHandlers")
-	meter  = otel.Meter("bike-map/apiHandlers")
 
 	requestDuration, _ = meter.Float64Histogram("http.server.request.duration",
 		metric.WithUnit("s"), metric.WithDescription("Duration of HTTP server requests."),
 		metric.WithExplicitBucketBoundaries(0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5, 10))
-
-	shareViews, _ = meter.Int64Counter("bikemap.shares.views",
-		metric.WithUnit("{view}"), metric.WithDescription("Shared trail links opened (social network previews included)."))
 )
 
-// ObserveRequests traces and measures every request, PocketBase's own included, by
-// route pattern: never the raw path, which holds ids and tile coordinates.
+// ObserveRequests traces and measures every request, PocketBase's own
+// included, by route pattern: never the raw path, which holds ids and tile
+// coordinates.
 // Incoming trace headers are ignored: clients are the public, a request
 // starts its own trace.
 func ObserveRequests(e *core.ServeEvent) {

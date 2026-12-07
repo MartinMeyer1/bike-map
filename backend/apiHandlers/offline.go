@@ -19,6 +19,7 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/router"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/trace"
 )
 
@@ -75,8 +76,12 @@ func (h *OfflineHandler) SetupRoutes(e *core.ServeEvent) {
 func (h *OfflineHandler) extract(ctx context.Context, userID, source, bboxParam string, w http.ResponseWriter) (status int, err error) {
 	resolve, ok := h.sources[source]
 	if !ok {
+		countExtract(ctx, "unknown", "refused", "unknown_source") // the name comes from the URL
 		return http.StatusNotFound, fmt.Errorf("unknown source %q", source)
 	}
+	request, start := ctx, time.Now()
+	var refusal string // why it was refused, if it was
+	var size int64     // of the extract streamed
 	ctx, span := tracer.Start(ctx, "offline.extract", trace.WithAttributes(attribute.String("offline.source", source)))
 	defer func() {
 		span.SetAttributes(attribute.Int("offline.status", status))
@@ -84,20 +89,40 @@ func (h *OfflineHandler) extract(ctx context.Context, userID, source, bboxParam 
 			span.SetStatus(codes.Error, err.Error())
 		}
 		span.End()
+
+		result := "success"
+		switch {
+		case refusal != "":
+			result = "refused"
+		case err != nil && request.Err() != nil:
+			result = "cancelled" // the client left
+		case err != nil:
+			result = "failed"
+		}
+		countExtract(request, source, result, refusal)
+		if status == http.StatusOK {
+			src := metric.WithAttributes(attribute.String("source", source))
+			extractDuration.Record(request, time.Since(start).Seconds(), src)
+			extractSize.Record(request, size, src)
+		}
 	}()
 	bbox, err := pmtiles.ParseBbox(bboxParam)
 	if err != nil {
+		refusal = "invalid_bbox"
 		return http.StatusBadRequest, err
 	}
 
 	release, err := h.gate.acquire(userID)
 	switch {
 	case errors.Is(err, errQuota):
+		refusal = "quota"
 		w.Header().Set("Retry-After", "3600")
 		return http.StatusTooManyRequests, err
 	case errors.Is(err, errUserBusy):
+		refusal = "busy_user"
 		return http.StatusTooManyRequests, err
 	case errors.Is(err, errServerBusy):
+		refusal = "busy_server"
 		w.Header().Set("Retry-After", "60")
 		return http.StatusServiceUnavailable, err
 	}
@@ -113,6 +138,7 @@ func (h *OfflineHandler) extract(ctx context.Context, userID, source, bboxParam 
 	}
 	plan, err := pmtiles.Plan(ctx, h.client, url, bbox, h.limits.Extract)
 	if errors.Is(err, pmtiles.ErrTooLarge) {
+		refusal = "too_large"
 		return http.StatusUnprocessableEntity, errors.New("area too large, choose a smaller one")
 	}
 	if err != nil {
@@ -127,13 +153,22 @@ func (h *OfflineHandler) extract(ctx context.Context, userID, source, bboxParam 
 	w.Header().Set("Content-Type", "application/vnd.pmtiles")
 	w.Header().Set("Content-Length", strconv.FormatInt(plan.Size(), 10))
 	w.Header().Set("Cache-Control", "no-store")
-	span.SetAttributes(attribute.Int64("offline.bytes", plan.Size()))
+	size = plan.Size()
+	span.SetAttributes(attribute.Int64("offline.bytes", size))
 	w.WriteHeader(http.StatusOK)
 	if err := plan.Stream(ctx, w); err != nil {
 		slog.ErrorContext(ctx, "offline: stream", "source", source, "error", err)
 		return http.StatusOK, err
 	}
 	return http.StatusOK, nil
+}
+
+// countExtract counts an extract asked for, and its refusal if any.
+func countExtract(ctx context.Context, source, result, refusal string) {
+	extracts.Add(ctx, 1, metric.WithAttributes(attribute.String("source", source), attribute.String("result", result)))
+	if refusal != "" {
+		extractRefusals.Add(ctx, 1, metric.WithAttributes(attribute.String("reason", refusal)))
+	}
 }
 
 var (
