@@ -3,6 +3,7 @@ import { User, MapBounds, MVTTrail } from "../types";
 import { PocketBaseService } from "../services/pocketbase";
 import { handleApiError, getErrorMessage } from "../utils/errorHandling";
 import { AppContext, AppContextValue, AppState } from "./AppContextDefinition";
+import { publishVisibleTrails } from "./visibleTrails";
 
 type AppAction =
   | { type: "SET_USER"; payload: User | null }
@@ -57,19 +58,8 @@ function appReducer(state: AppState, action: AppAction): AppState {
     case "SET_AUTH_LOADING":
       return { ...state, isAuthLoading: action.payload };
 
-    case "SET_VISIBLE_TRAILS": {
-      // Optimize: only update if trail IDs actually changed
-      const currentIds = new Set(state.visibleTrails.map((t) => t.id));
-      const newIds = new Set(action.payload.map((t) => t.id));
-
-      const hasChanged =
-        currentIds.size !== newIds.size ||
-        [...currentIds].some((id) => !newIds.has(id));
-
-      if (!hasChanged) return state; // Skip update if no changes
-
-      return { ...state, visibleTrails: action.payload };
-    }
+    case "SET_VISIBLE_TRAILS":
+      return publishVisibleTrails(state, action.payload);
     case "SELECT_TRAIL":
       // A deliberate selection, and the only thing that asks the map to frame
       // one. Deselecting does not: there is nothing to fly to.
