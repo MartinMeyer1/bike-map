@@ -10,15 +10,19 @@
   font-weight: 400;
 }
 
-/* Three buttons side by side, each its own object rather than a cell. */
+/*
+ * Two buttons side by side, each its own object rather than a cell. A grid, so
+ * the Offline row's map button is as wide as the others with its settings
+ * beside it.
+ */
 .options {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
 
 .option {
   composes: control from '../styles/type.module.css';
-  flex: 1;
   padding: 12px 10px;
   border: 1px solid var(--ink-muted);
   border-radius: 0;
@@ -57,9 +61,9 @@
   border-color: var(--ink-muted);
 }
 
-/* The settings beside Offline: a square, not a third of the row. */
+/* The settings beside the offline map: a square, not half the row. */
 .settings {
-  flex: 0 0 auto;
+  justify-self: start;
   display: flex;
   align-items: center;
   justify-content: center;
