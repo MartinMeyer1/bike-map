@@ -15,6 +15,11 @@ restates a Go default.
 - `backend/pmtiles/` — our own small PMTiles v3 reader/writer: extracts an
   area of a remote planet archive for offline maps (not `go-pmtiles`, which
   pulls in the cloud SDKs).
+- `backend/telemetry/` — OpenTelemetry: traces, metrics, logs (slog JSON)
+  over OTLP/HTTP, configured by the standard `OTEL_*` variables only; no
+  endpoint, no-op. Metrics, dashboards, alert: `docs/observability.md`.
+  Attributes stay few-valued (free tier, 10k series): routes by pattern,
+  never ids, tile coordinates or raw paths; no personal data in logs.
 - `frontend/` — React + TypeScript + Vite, MapLibre GL. Reads trails **only
   from vector tiles**; there is no "list trails" API call.
 - `Dockerfile` — the one production image: builds the frontend and the
@@ -237,6 +242,13 @@ Where things are tested:
 - `backend/services/elevation_test.go` — uploads and the startup pass
   store the DEM elevations, keep the file when Mapterhorn fails, never
   overwrite a file replaced meanwhile.
+- `backend/telemetry/*_test.go` — no endpoint means no SDK, shutdown
+  flushes every signal, JSON logs with the trace id. Other packages read
+  spans and metrics with `telemetry/telemetrytest` (one in-memory SDK per
+  test binary: spans reset per test, metrics as deltas).
+- `backend/services/*metrics_test.go`, `tracing_test.go`,
+  `apiHandlers/observe*_test.go`, `offline_telemetry_test.go` — what each
+  metric counts and with which attributes, the spans and their parents.
 - `frontend/src/**/*.test.ts` — Vitest: GPX round trip, tile feature
   conversion, geo helpers, `canEditTrail`.
 - `frontend/e2e/offline-boot.e2e.ts` — the app opens with no network once
