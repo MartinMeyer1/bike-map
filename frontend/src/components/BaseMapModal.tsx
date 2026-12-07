@@ -25,8 +25,8 @@ function idsInGroup(group: BaseMapGroup): BaseMapId[] {
 /**
  * The base map picker.
  *
- * A modal rather than the button's old binary flip: six maps do not toggle. One
- * section per provider, the same three forms across each, so the buttons carry
+ * A modal rather than the button's old binary flip: five maps do not toggle. One
+ * section per provider, the same two forms across each, so the buttons carry
  * only what varies between them -- and the one in use is filled with ink rather
  * than marked beside.
  */
