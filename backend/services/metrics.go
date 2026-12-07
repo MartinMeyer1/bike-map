@@ -47,6 +47,12 @@ var (
 		metric.WithUnit("{user}"), metric.WithDescription("Users created by signing in for the first time."))
 	authLogins, _ = meter.Int64Counter("bikemap.auth.logins",
 		metric.WithUnit("{login}"), metric.WithDescription("Sign-ins, by provider."))
+
+	demRequestDuration, _ = meter.Float64Histogram("bikemap.dem.request.duration",
+		metric.WithUnit("s"), metric.WithDescription("Time to look up the elevations of one GPX in the elevation model, by result."),
+		metric.WithExplicitBucketBoundaries(0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30))
+	demTrailsProcessed, _ = meter.Int64Counter("bikemap.dem.trails_processed",
+		metric.WithUnit("{trail}"), metric.WithDescription("GPX files stored with the elevations of the model."))
 )
 
 // RegisterGauges observes the gauges read from the app's state at each

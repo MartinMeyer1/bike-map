@@ -13,6 +13,7 @@ import (
 	"github.com/paulmach/orb"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/trace"
 )
 
@@ -35,7 +36,13 @@ func withDEMElevations(ctx context.Context, src ElevationSource, gpx []byte) ([]
 	defer span.End()
 	ctx, cancel := context.WithTimeout(ctx, elevationTimeout)
 	defer cancel()
+	start := time.Now()
 	elevations, err := src.Elevations(ctx, points)
+	result := "success"
+	if err != nil {
+		result = "error"
+	}
+	demRequestDuration.Record(ctx, time.Since(start).Seconds(), metric.WithAttributes(attribute.String("result", result)))
 	if err != nil {
 		span.SetStatus(codes.Error, err.Error())
 		return nil, err
@@ -75,6 +82,7 @@ func setUploadedDEMElevations(ctx context.Context, src ElevationSource, record *
 		return
 	}
 	record.Set("file", file)
+	demTrailsProcessed.Add(ctx, 1)
 }
 
 // SetDEMElevationsOfStoredTrails gives every stored GPX not marked yet the
@@ -124,6 +132,7 @@ func SetDEMElevationsOfStoredTrails(ctx context.Context, app core.App, src Eleva
 			continue
 		}
 		updated++
+		demTrailsProcessed.Add(ctx, 1)
 	}
 	log.Printf("Elevations from the elevation model set for %d stored trails", updated)
 }
