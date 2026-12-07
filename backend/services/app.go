@@ -126,6 +126,10 @@ func (a *AppService) initializeServices() error {
 	a.offlineHandler = apiHandlers.NewOfflineHandler(offlineSources(telemetry.HTTPClient(), a.config.Offline), offlineLimits)
 	a.healthHandler = apiHandlers.NewHealthHandler(healthChecks(a.app, a.tileGenerator))
 
+	if _, err := RegisterGauges(a.app, a.mvtService); err != nil {
+		return fmt.Errorf("gauges: %w", err)
+	}
+
 	return nil
 }
 
