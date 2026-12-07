@@ -548,6 +548,10 @@ func (g *MVTGeneratorSQLite) render(ctx context.Context, c entities.TileCoordina
 	if len(layers) == 0 {
 		return []byte{}, nil
 	}
+	// orb's NewLayer says version 1, but writes geometry by spec v2.
+	for _, l := range layers {
+		l.Version = 2
+	}
 	return mvt.Marshal(layers)
 }
 

@@ -31,10 +31,9 @@ export type BaseMapSource =
   | { kind: "offline" };
 
 /**
- * The forms each provider is offered in, and the picker's button text; the
- * stored area is a vector map too.
+ * The forms each provider is offered in, and the picker's button text.
  */
-export type BaseMapVariant = "Raster" | "Vector";
+export type BaseMapVariant = "Raster" | "Vector" | "Offline";
 
 export interface BaseMapDef {
   id: BaseMapId;
@@ -98,7 +97,7 @@ export const BASE_MAPS: Record<BaseMapId, BaseMapDef> = {
   "osm-offline": {
     id: "osm-offline",
     group: "Offline",
-    variant: "Vector",
+    variant: "Offline",
     maxzoom: 18,
     source: { kind: "offline" },
   },
