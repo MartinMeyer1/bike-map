@@ -16,6 +16,283 @@
   },
   "panels": [
     {
+      "type": "row",
+      "title": "Availability, seen from outside",
+      "collapsed": false,
+      "panels": [],
+      "id": 1,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Reachability",
+      "description": "Share of the health checks that succeeded over the time range, from every probe.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum(increase(probe_all_success_sum{instance=~\"https?://[^/]+/api/health\"}[$__range])) / sum(increase(probe_all_success_count{instance=~\"https?://[^/]+/api/health\"}[$__range]))",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.99
+              },
+              {
+                "color": "green",
+                "value": 0.999
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "id": 2,
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 4,
+        "h": 7
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Certificate expires in",
+      "description": "Let's Encrypt certificates last 90 days and are renewed 30 days before they expire.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "(min(probe_ssl_earliest_cert_expiry{instance=~\"https?://[^/]+/api/health\"}) - time()) / 86400",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: days",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 7
+              },
+              {
+                "color": "green",
+                "value": 21
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "id": 3,
+      "gridPos": {
+        "x": 4,
+        "y": 1,
+        "w": 4,
+        "h": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Response time by probe",
+      "description": "Whole check: DNS, TLS and the health request.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "avg by (probe) (rate(probe_all_duration_seconds_sum{instance=~\"https?://[^/]+/api/health\"}[$__rate_interval]) / rate(probe_all_duration_seconds_count{instance=~\"https?://[^/]+/api/health\"}[$__rate_interval]))",
+          "legendFormat": "{{probe}}",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "id": 4,
+      "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "state-timeline",
+      "title": "Health check by probe",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "max by (probe) (probe_success{instance=~\"https?://[^/]+/api/health\"})",
+          "legendFormat": "{{probe}}",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "showValue": "never",
+        "mergeValues": true,
+        "rowHeight": 0.8,
+        "legend": {
+          "showLegend": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Down"
+                },
+                "1": {
+                  "text": "Up"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "id": 5,
+      "gridPos": {
+        "x": 16,
+        "y": 1,
+        "w": 8,
+        "h": 7
+      }
+    },
+    {
+      "type": "row",
+      "title": "Backend",
+      "collapsed": false,
+      "panels": [],
+      "id": 6,
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
       "type": "stat",
       "title": "Uptime",
       "description": "Since the backend last started.",
@@ -62,10 +339,10 @@
         },
         "overrides": []
       },
-      "id": 1,
+      "id": 7,
       "gridPos": {
         "x": 0,
-        "y": 0,
+        "y": 9,
         "w": 4,
         "h": 4
       }
@@ -117,10 +394,10 @@
         },
         "overrides": []
       },
-      "id": 2,
+      "id": 8,
       "gridPos": {
         "x": 4,
-        "y": 0,
+        "y": 9,
         "w": 4,
         "h": 4
       }
@@ -172,10 +449,10 @@
         },
         "overrides": []
       },
-      "id": 3,
+      "id": 9,
       "gridPos": {
         "x": 8,
-        "y": 0,
+        "y": 9,
         "w": 4,
         "h": 4
       }
@@ -231,10 +508,10 @@
         },
         "overrides": []
       },
-      "id": 4,
+      "id": 10,
       "gridPos": {
         "x": 12,
-        "y": 0,
+        "y": 9,
         "w": 4,
         "h": 4
       }
@@ -286,10 +563,10 @@
         },
         "overrides": []
       },
-      "id": 5,
+      "id": 11,
       "gridPos": {
         "x": 16,
-        "y": 0,
+        "y": 9,
         "w": 4,
         "h": 4
       }
@@ -341,10 +618,10 @@
         },
         "overrides": []
       },
-      "id": 6,
+      "id": 12,
       "gridPos": {
         "x": 20,
-        "y": 0,
+        "y": 9,
         "w": 4,
         "h": 4
       }
@@ -354,10 +631,10 @@
       "title": "Traffic",
       "collapsed": false,
       "panels": [],
-      "id": 7,
+      "id": 13,
       "gridPos": {
         "x": 0,
-        "y": 4,
+        "y": 13,
         "w": 24,
         "h": 1
       }
@@ -409,10 +686,10 @@
         },
         "overrides": []
       },
-      "id": 8,
+      "id": 14,
       "gridPos": {
         "x": 0,
-        "y": 5,
+        "y": 14,
         "w": 8,
         "h": 8
       }
@@ -482,10 +759,10 @@
         },
         "overrides": []
       },
-      "id": 9,
+      "id": 15,
       "gridPos": {
         "x": 8,
-        "y": 5,
+        "y": 14,
         "w": 8,
         "h": 8
       }
@@ -537,10 +814,10 @@
         },
         "overrides": []
       },
-      "id": 10,
+      "id": 16,
       "gridPos": {
         "x": 16,
-        "y": 5,
+        "y": 14,
         "w": 8,
         "h": 8
       }
@@ -550,10 +827,10 @@
       "title": "Tiles",
       "collapsed": false,
       "panels": [],
-      "id": 11,
+      "id": 17,
       "gridPos": {
         "x": 0,
-        "y": 13,
+        "y": 22,
         "w": 24,
         "h": 1
       }
@@ -607,10 +884,10 @@
         },
         "overrides": []
       },
-      "id": 12,
+      "id": 18,
       "gridPos": {
         "x": 0,
-        "y": 14,
+        "y": 23,
         "w": 8,
         "h": 8
       }
@@ -662,10 +939,10 @@
         },
         "overrides": []
       },
-      "id": 13,
+      "id": 19,
       "gridPos": {
         "x": 8,
-        "y": 14,
+        "y": 23,
         "w": 8,
         "h": 8
       }
@@ -717,10 +994,10 @@
         },
         "overrides": []
       },
-      "id": 14,
+      "id": 20,
       "gridPos": {
         "x": 16,
-        "y": 14,
+        "y": 23,
         "w": 8,
         "h": 8
       }
@@ -730,10 +1007,10 @@
       "title": "Trails and riders",
       "collapsed": false,
       "panels": [],
-      "id": 15,
+      "id": 21,
       "gridPos": {
         "x": 0,
-        "y": 22,
+        "y": 31,
         "w": 24,
         "h": 1
       }
@@ -785,10 +1062,10 @@
         },
         "overrides": []
       },
-      "id": 16,
+      "id": 22,
       "gridPos": {
         "x": 0,
-        "y": 23,
+        "y": 32,
         "w": 8,
         "h": 8
       }
@@ -867,10 +1144,10 @@
         },
         "overrides": []
       },
-      "id": 17,
+      "id": 23,
       "gridPos": {
         "x": 8,
-        "y": 23,
+        "y": 32,
         "w": 8,
         "h": 8
       }
@@ -931,10 +1208,10 @@
         },
         "overrides": []
       },
-      "id": 18,
+      "id": 24,
       "gridPos": {
         "x": 16,
-        "y": 23,
+        "y": 32,
         "w": 8,
         "h": 8
       }
@@ -986,10 +1263,10 @@
         },
         "overrides": []
       },
-      "id": 19,
+      "id": 25,
       "gridPos": {
         "x": 0,
-        "y": 31,
+        "y": 40,
         "w": 12,
         "h": 7
       }
@@ -1050,10 +1327,10 @@
         },
         "overrides": []
       },
-      "id": 20,
+      "id": 26,
       "gridPos": {
         "x": 12,
-        "y": 31,
+        "y": 40,
         "w": 12,
         "h": 7
       }
@@ -1063,10 +1340,10 @@
       "title": "Offline maps",
       "collapsed": false,
       "panels": [],
-      "id": 21,
+      "id": 27,
       "gridPos": {
         "x": 0,
-        "y": 38,
+        "y": 47,
         "w": 24,
         "h": 1
       }
@@ -1118,10 +1395,10 @@
         },
         "overrides": []
       },
-      "id": 22,
+      "id": 28,
       "gridPos": {
         "x": 0,
-        "y": 39,
+        "y": 48,
         "w": 8,
         "h": 8
       }
@@ -1173,10 +1450,10 @@
         },
         "overrides": []
       },
-      "id": 23,
+      "id": 29,
       "gridPos": {
         "x": 8,
-        "y": 39,
+        "y": 48,
         "w": 8,
         "h": 8
       }
@@ -1228,10 +1505,10 @@
         },
         "overrides": []
       },
-      "id": 24,
+      "id": 30,
       "gridPos": {
         "x": 16,
-        "y": 39,
+        "y": 48,
         "w": 8,
         "h": 8
       }
@@ -1283,10 +1560,10 @@
         },
         "overrides": []
       },
-      "id": 25,
+      "id": 31,
       "gridPos": {
         "x": 0,
-        "y": 47,
+        "y": 56,
         "w": 8,
         "h": 7
       }
@@ -1338,10 +1615,10 @@
         },
         "overrides": []
       },
-      "id": 26,
+      "id": 32,
       "gridPos": {
         "x": 8,
-        "y": 47,
+        "y": 56,
         "w": 8,
         "h": 7
       }
@@ -1393,10 +1670,10 @@
         },
         "overrides": []
       },
-      "id": 27,
+      "id": 33,
       "gridPos": {
         "x": 16,
-        "y": 47,
+        "y": 56,
         "w": 8,
         "h": 7
       }
@@ -1406,10 +1683,10 @@
       "title": "Resources",
       "collapsed": false,
       "panels": [],
-      "id": 28,
+      "id": 34,
       "gridPos": {
         "x": 0,
-        "y": 54,
+        "y": 63,
         "w": 24,
         "h": 1
       }
@@ -1472,10 +1749,10 @@
         },
         "overrides": []
       },
-      "id": 29,
+      "id": 35,
       "gridPos": {
         "x": 0,
-        "y": 55,
+        "y": 64,
         "w": 8,
         "h": 8
       }
@@ -1545,10 +1822,10 @@
         },
         "overrides": []
       },
-      "id": 30,
+      "id": 36,
       "gridPos": {
         "x": 8,
-        "y": 55,
+        "y": 64,
         "w": 8,
         "h": 8
       }
@@ -1608,10 +1885,10 @@
         },
         "overrides": []
       },
-      "id": 31,
+      "id": 37,
       "gridPos": {
         "x": 16,
-        "y": 55,
+        "y": 64,
         "w": 8,
         "h": 8
       }
@@ -1662,10 +1939,10 @@
         },
         "overrides": []
       },
-      "id": 32,
+      "id": 38,
       "gridPos": {
         "x": 0,
-        "y": 63,
+        "y": 72,
         "w": 4,
         "h": 7
       }
@@ -1716,10 +1993,10 @@
         },
         "overrides": []
       },
-      "id": 33,
+      "id": 39,
       "gridPos": {
         "x": 4,
-        "y": 63,
+        "y": 72,
         "w": 4,
         "h": 7
       }
@@ -1780,10 +2057,10 @@
         },
         "overrides": []
       },
-      "id": 34,
+      "id": 40,
       "gridPos": {
         "x": 8,
-        "y": 63,
+        "y": 72,
         "w": 8,
         "h": 7
       }
@@ -1835,10 +2112,10 @@
         },
         "overrides": []
       },
-      "id": 35,
+      "id": 41,
       "gridPos": {
         "x": 16,
-        "y": 63,
+        "y": 72,
         "w": 8,
         "h": 7
       }
@@ -1848,10 +2125,10 @@
       "title": "Logs",
       "collapsed": false,
       "panels": [],
-      "id": 36,
+      "id": 42,
       "gridPos": {
         "x": 0,
-        "y": 70,
+        "y": 79,
         "w": 24,
         "h": 1
       }
@@ -1904,10 +2181,10 @@
         },
         "overrides": []
       },
-      "id": 37,
+      "id": 43,
       "gridPos": {
         "x": 0,
-        "y": 71,
+        "y": 80,
         "w": 24,
         "h": 7
       }

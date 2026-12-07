@@ -116,6 +116,19 @@ database and the tile index. A failing check answers 503 with its name
 (`{"data":{"tile_index":"unavailable"}}`), the error itself goes to the
 logs; when all pass, PocketBase's answer is kept (its admin UI reads it).
 
+### Seen from outside
+
+Grafana Cloud's Synthetic Monitoring checks it from outside, which also
+covers DNS and the Let's Encrypt certificate PocketBase renews itself (the
+`scratch` image has no Docker `HEALTHCHECK`; Docker would not restart an
+unhealthy container anyway). In Grafana Cloud: *Testing & synthetics →
+Synthetics → Add check → HTTP*, URL `https://bike-map.ch/api/health`,
+a few European probes, every minute; any job name. Its results land in
+the stack's Prometheus (`probe_*`, labels `job` = the check's name,
+`instance` = the URL, `probe`), which the public dashboard reads by the
+URL's path: its *Availability* row stays empty until the check exists.
+Synthetic Monitoring alerts on failed checks itself.
+
 ## Dashboards
 
 Two dashboards, in `docs/observability/dashboards/`, made against the local
@@ -123,7 +136,8 @@ stack with realistic traffic (every panel checked to show data):
 
 - `public.json`, **BikeMap**: the showcase, fit for Grafana's external
   sharing: no dashboard variables (not supported there), Prometheus and Loki
-  only (no Tempo), aggregates only. Traffic, p95 latency, server errors,
+  only (no Tempo), aggregates only. Reachability from outside, response
+  time by probe and certificate expiry (Synthetic Monitoring), traffic, p95 latency, server errors,
   tile cache, trails and riders, uploads, offline maps, CPU, memory, disk,
   database size, uptime, log volume by level.
 - `private.json`, **BikeMap — debug**: variables (service, environment,
