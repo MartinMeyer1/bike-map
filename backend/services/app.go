@@ -176,6 +176,7 @@ func (a *AppService) SetupHooks() {
 // SetupRoutes configures all HTTP routes
 func (a *AppService) SetupRoutes(e *core.ServeEvent) {
 	apiHandlers.ObserveRequests(e)
+	CountUploads(e)
 	a.healthHandler.SetupRoutes(e)
 
 	if a.metaHandler != nil {

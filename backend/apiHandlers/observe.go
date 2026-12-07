@@ -22,6 +22,9 @@ var (
 	requestDuration, _ = meter.Float64Histogram("http.server.request.duration",
 		metric.WithUnit("s"), metric.WithDescription("Duration of HTTP server requests."),
 		metric.WithExplicitBucketBoundaries(0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5, 10))
+
+	shareViews, _ = meter.Int64Counter("bikemap.shares.views",
+		metric.WithUnit("{view}"), metric.WithDescription("Shared trail links opened (social network previews included)."))
 )
 
 // ObserveRequests traces and measures every request, PocketBase's own included, by
@@ -49,7 +52,7 @@ func observeRequest(re *core.RequestEvent) error {
 
 	err := re.Next()
 
-	status := responseStatus(re, err)
+	status := ResponseStatus(re, err)
 	span.SetAttributes(semconv.HTTPResponseStatusCode(status))
 	requestDuration.Record(ctx, time.Since(start).Seconds(), metric.WithAttributes(
 		semconv.HTTPRequestMethodKey.String(method), semconv.HTTPRoute(route), semconv.HTTPResponseStatusCode(status)))
@@ -78,9 +81,9 @@ func knownMethod(m string) string {
 	return "_OTHER"
 }
 
-// responseStatus is the status sent, or about to be: an error returned by
+// ResponseStatus is the status sent, or about to be: an error returned by
 // the chain is written by PocketBase after the middlewares.
-func responseStatus(re *core.RequestEvent, err error) int {
+func ResponseStatus(re *core.RequestEvent, err error) int {
 	if re.Written() {
 		return re.Status()
 	}

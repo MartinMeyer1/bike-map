@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"errors"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"go.opentelemetry.io/otel"
@@ -25,6 +26,27 @@ var (
 		metric.WithUnit("{tile}"), metric.WithDescription("Tiles invalidated by trail changes."))
 	tilesCached, _ = meter.Int64ObservableGauge("bikemap.tiles.cached",
 		metric.WithUnit("{tile}"), metric.WithDescription("Tiles in the memory cache."))
+
+	trailUploads, _ = meter.Int64Counter("bikemap.trails.uploads",
+		metric.WithUnit("{upload}"), metric.WithDescription("Trail uploads, by result (success, invalid_gpx, refused, error)."))
+	trailUpdates, _ = meter.Int64Counter("bikemap.trails.updates",
+		metric.WithUnit("{update}"), metric.WithDescription("Trails edited through the API."))
+	trailDeletes, _ = meter.Int64Counter("bikemap.trails.deletes",
+		metric.WithUnit("{delete}"), metric.WithDescription("Trails deleted through the API."))
+	trailsTotal, _ = meter.Int64ObservableGauge("bikemap.trails.total",
+		metric.WithUnit("{trail}"), metric.WithDescription("Trails stored."))
+	ratingsCreated, _ = meter.Int64Counter("bikemap.ratings.created",
+		metric.WithUnit("{rating}"), metric.WithDescription("Ratings given."))
+	commentsCreated, _ = meter.Int64Counter("bikemap.comments.created",
+		metric.WithUnit("{comment}"), metric.WithDescription("Comments written."))
+	gpxDownloads, _ = meter.Int64Counter("bikemap.gpx.downloads",
+		metric.WithUnit("{download}"), metric.WithDescription("Trail GPX files served (the elevation profile fetches one per trail opened)."))
+	usersTotal, _ = meter.Int64ObservableGauge("bikemap.users.total",
+		metric.WithUnit("{user}"), metric.WithDescription("Registered users."))
+	userSignups, _ = meter.Int64Counter("bikemap.users.signups",
+		metric.WithUnit("{user}"), metric.WithDescription("Users created by signing in for the first time."))
+	authLogins, _ = meter.Int64Counter("bikemap.auth.logins",
+		metric.WithUnit("{login}"), metric.WithDescription("Sign-ins, by provider."))
 )
 
 // RegisterGauges observes the gauges read from the app's state at each
@@ -32,6 +54,15 @@ var (
 func RegisterGauges(app core.App, cache *MVTMemoryStorage) (metric.Registration, error) {
 	return meter.RegisterCallback(func(_ context.Context, o metric.Observer) error {
 		o.ObserveInt64(tilesCached, int64(cache.Len()))
-		return nil
-	}, tilesCached)
+		var errs []error
+		for gauge, collection := range map[metric.Int64Observable]string{trailsTotal: "trails", usersTotal: "users"} {
+			n, err := app.CountRecords(collection)
+			if err != nil {
+				errs = append(errs, err)
+				continue
+			}
+			o.ObserveInt64(gauge, n)
+		}
+		return errors.Join(errs...)
+	}, tilesCached, trailsTotal, usersTotal)
 }

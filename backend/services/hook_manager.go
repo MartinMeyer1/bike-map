@@ -3,17 +3,22 @@ package services
 import (
 	"context"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"log"
 	"strings"
 
+	"bike-map/apiHandlers"
 	"bike-map/entities"
 	"bike-map/utils"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/tools/router"
+	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/metric"
 )
 
 // HookManagerService manages all PocketBase event hooks with proper decoupling
@@ -38,6 +43,7 @@ func NewHookManagerService(
 
 // SetupAllHooks configures all PocketBase event hooks
 func (h *HookManagerService) SetupAllHooks(app core.App) {
+	h.setupMetricHooks(app) // first: they wrap the other hooks
 	h.setupUserHooks(app)
 	h.setupTrailHooks(app)
 	h.setupEngagementHooks(app)
@@ -301,19 +307,91 @@ func validateUploadedGPX(ctx context.Context, record *core.Record) error {
 	for _, file := range files {
 		reader, err := file.Reader.Open()
 		if err != nil {
-			return apis.NewBadRequestError("Could not read the GPX file.", nil)
+			return invalidGPXError{apis.NewBadRequestError("Could not read the GPX file.", nil)}
 		}
 		data, err := io.ReadAll(reader)
 		reader.Close()
 		if err != nil {
-			return apis.NewBadRequestError("Could not read the GPX file.", nil)
+			return invalidGPXError{apis.NewBadRequestError("Could not read the GPX file.", nil)}
 		}
 		if _, err := utils.ParseGPXFile(data); err != nil {
 			span.SetStatus(codes.Error, err.Error())
-			return apis.NewBadRequestError("The GPX file contains no usable track: "+err.Error(), nil)
+			return invalidGPXError{apis.NewBadRequestError("The GPX file contains no usable track: "+err.Error(), nil)}
 		}
 	}
 	return nil
+}
+
+// invalidGPXError is the 400 of an unusable GPX, told apart in the metrics.
+type invalidGPXError struct{ *router.ApiError }
+
+func (e invalidGPXError) Unwrap() error { return e.ApiError }
+
+// CountUploads counts trail uploads by result. A route middleware, not a
+// hook: PocketBase checks the create rule before the request hooks run.
+func CountUploads(e *core.ServeEvent) {
+	e.Router.BindFunc(func(re *core.RequestEvent) error {
+		if re.Request.Pattern != "POST /api/collections/{collection}/records" || re.Request.PathValue("collection") != "trails" {
+			return re.Next()
+		}
+		err := re.Next()
+		var invalid invalidGPXError
+		result := "success"
+		switch status := apiHandlers.ResponseStatus(re, err); {
+		case errors.As(err, &invalid):
+			result = "invalid_gpx"
+		case status >= 500:
+			result = "error"
+		case status >= 400:
+			result = "refused"
+		}
+		trailUploads.Add(re.Request.Context(), 1, metric.WithAttributes(attribute.String("result", result)))
+		return err
+	})
+}
+
+// setupMetricHooks counts what users do through the API. Request hooks, not
+// model ones: fixtures, the startup sync and the elevation pass do not
+// count.
+func (h *HookManagerService) setupMetricHooks(app core.App) {
+	count := func(counter metric.Int64Counter, collection string) func(e *core.RecordRequestEvent) error {
+		return func(e *core.RecordRequestEvent) error {
+			err := e.Next()
+			if err == nil && e.Collection.Name == collection {
+				counter.Add(e.Request.Context(), 1)
+			}
+			return err
+		}
+	}
+	app.OnRecordUpdateRequest().BindFunc(count(trailUpdates, "trails"))
+	app.OnRecordDeleteRequest().BindFunc(count(trailDeletes, "trails"))
+	app.OnRecordCreateRequest().BindFunc(count(ratingsCreated, "trail_ratings"))
+	app.OnRecordCreateRequest().BindFunc(count(commentsCreated, "trail_comments"))
+
+	// Sign-in is Google only (users are OAuth2-only): its first one creates
+	// the user.
+	app.OnRecordAuthWithOAuth2Request().BindFunc(func(e *core.RecordAuthWithOAuth2RequestEvent) error {
+		isNew := e.IsNewRecord // e.Next() sets the record
+		err := e.Next()
+		if err == nil && e.Collection.Name == "users" {
+			ctx := context.Background()
+			if e.Request != nil {
+				ctx = e.Request.Context()
+			}
+			authLogins.Add(ctx, 1, metric.WithAttributes(attribute.String("provider", e.ProviderName)))
+			if isNew {
+				userSignups.Add(ctx, 1)
+			}
+		}
+		return err
+	})
+
+	app.OnFileDownloadRequest().BindFunc(func(e *core.FileDownloadRequestEvent) error {
+		if e.Collection.Name == "trails" {
+			gpxDownloads.Add(e.Request.Context(), 1)
+		}
+		return e.Next()
+	})
 }
 
 // sanitizeFilename removes or replaces invalid characters from filenames
