@@ -9,11 +9,14 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/log"
+	lognoop "go.opentelemetry.io/otel/log/noop"
+	metricnoop "go.opentelemetry.io/otel/metric/noop"
 	sdklog "go.opentelemetry.io/otel/sdk/log"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	tracenoop "go.opentelemetry.io/otel/trace/noop"
 )
 
 // TestSignalsFollowTheStandardVariables guarantees telemetry is configured
@@ -47,6 +50,11 @@ func TestWithoutEndpointEverythingIsNoop(t *testing.T) {
 	for _, k := range []string{"OTEL_EXPORTER_OTLP_ENDPOINT", "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT", "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT"} {
 		t.Setenv(k, "")
 	}
+	// Other tests of this binary install SDK providers.
+	restoreLogging(t)
+	otel.SetTracerProvider(tracenoop.NewTracerProvider())
+	otel.SetMeterProvider(metricnoop.NewMeterProvider())
+	otel.SetLoggerProvider(lognoop.NewLoggerProvider())
 	shutdown, err := Setup(context.Background(), &bytes.Buffer{})
 	if err != nil {
 		t.Fatal(err)
@@ -150,22 +158,25 @@ func (e *metricExporter) exported() bool {
 	return false
 }
 
-// logExporter counts the records exported.
+// logExporter keeps the records exported.
 type logExporter struct {
-	mu sync.Mutex
-	n  int
+	mu      sync.Mutex
+	records []sdklog.Record
 }
 
 func (e *logExporter) Export(_ context.Context, records []sdklog.Record) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	e.n += len(records)
+	for _, r := range records {
+		e.records = append(e.records, r.Clone())
+	}
 	return nil
+}
+func (e *logExporter) all() []sdklog.Record {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.records
 }
 func (e *logExporter) ForceFlush(context.Context) error { return nil }
 func (e *logExporter) Shutdown(context.Context) error   { return nil }
-func (e *logExporter) count() int {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	return e.n
-}
+func (e *logExporter) count() int                       { return len(e.all()) }

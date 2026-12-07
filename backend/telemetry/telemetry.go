@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"log/slog"
 	"os"
 	"strings"
 
@@ -14,6 +15,7 @@ import (
 	"go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp"
 	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
+	"go.opentelemetry.io/otel/log"
 	sdklog "go.opentelemetry.io/otel/sdk/log"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/resource"
@@ -84,6 +86,7 @@ func Setup(ctx context.Context, stdout io.Writer) (shutdown func(context.Context
 // install sets the global providers of the given exporters.
 func install(res *resource.Resource, exp exporters, stdout io.Writer) func(context.Context) error {
 	var stops []func(context.Context) error
+	var logs *sdklog.LoggerProvider
 
 	if exp.spans != nil {
 		tp := sdktrace.NewTracerProvider(sdktrace.WithResource(res), sdktrace.WithBatcher(exp.spans))
@@ -96,10 +99,18 @@ func install(res *resource.Resource, exp exporters, stdout io.Writer) func(conte
 		stops = append(stops, mp.Shutdown)
 	}
 	if exp.logs != nil {
-		lp := sdklog.NewLoggerProvider(sdklog.WithResource(res), sdklog.WithProcessor(sdklog.NewBatchProcessor(exp.logs)))
-		otel.SetLoggerProvider(lp)
-		stops = append(stops, lp.Shutdown)
+		logs = sdklog.NewLoggerProvider(sdklog.WithResource(res), sdklog.WithProcessor(sdklog.NewBatchProcessor(exp.logs)))
+		otel.SetLoggerProvider(logs)
+		stops = append(stops, logs.Shutdown)
 	}
+
+	// slog's default also takes the standard log package's output: the
+	// log.Printf calls come out as JSON too.
+	var provider log.LoggerProvider
+	if logs != nil {
+		provider = logs
+	}
+	slog.SetDefault(slog.New(newLogHandler(stdout, provider)))
 
 	return func(ctx context.Context) error {
 		var errs []error
