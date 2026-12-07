@@ -145,6 +145,19 @@ func (e *metricExporter) Export(_ context.Context, rm *metricdata.ResourceMetric
 }
 func (e *metricExporter) ForceFlush(context.Context) error { return nil }
 func (e *metricExporter) Shutdown(context.Context) error   { return nil }
+func (e *metricExporter) names() map[string]bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	names := map[string]bool{}
+	for _, rm := range e.got {
+		for _, sm := range rm.ScopeMetrics {
+			for _, m := range sm.Metrics {
+				names[m.Name] = true
+			}
+		}
+	}
+	return names
+}
 func (e *metricExporter) exported() bool {
 	e.mu.Lock()
 	defer e.mu.Unlock()

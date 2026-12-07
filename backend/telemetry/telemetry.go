@@ -97,6 +97,9 @@ func install(res *resource.Resource, exp exporters, stdout io.Writer) func(conte
 		mp := sdkmetric.NewMeterProvider(sdkmetric.WithResource(res), sdkmetric.WithReader(sdkmetric.NewPeriodicReader(exp.metrics)))
 		otel.SetMeterProvider(mp)
 		stops = append(stops, mp.Shutdown)
+		if err := processMetrics(mp); err != nil {
+			slog.Error("process metrics", "error", err)
+		}
 	}
 	if exp.logs != nil {
 		logs = sdklog.NewLoggerProvider(sdklog.WithResource(res), sdklog.WithProcessor(sdklog.NewBatchProcessor(exp.logs)))

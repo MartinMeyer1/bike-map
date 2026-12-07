@@ -3,19 +3,28 @@ package apiHandlers
 import (
 	"net/http"
 	"strings"
+	"time"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/hook"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/router"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/metric"
 	semconv "go.opentelemetry.io/otel/semconv/v1.40.0"
 	"go.opentelemetry.io/otel/trace"
 )
 
-var tracer = otel.Tracer("bike-map/apiHandlers")
+var (
+	tracer = otel.Tracer("bike-map/apiHandlers")
+	meter  = otel.Meter("bike-map/apiHandlers")
 
-// ObserveRequests traces every request, PocketBase's own included, by
+	requestDuration, _ = meter.Float64Histogram("http.server.request.duration",
+		metric.WithUnit("s"), metric.WithDescription("Duration of HTTP server requests."),
+		metric.WithExplicitBucketBoundaries(0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5, 10))
+)
+
+// ObserveRequests traces and measures every request, PocketBase's own included, by
 // route pattern: never the raw path, which holds ids and tile coordinates.
 // Incoming trace headers are ignored: clients are the public, a request
 // starts its own trace.
@@ -28,6 +37,7 @@ func ObserveRequests(e *core.ServeEvent) {
 }
 
 func observeRequest(re *core.RequestEvent) error {
+	start := time.Now()
 	method := knownMethod(re.Request.Method)
 	route := route(re.Request.Pattern)
 	ctx, span := tracer.Start(re.Request.Context(), method+" "+route,
@@ -41,6 +51,8 @@ func observeRequest(re *core.RequestEvent) error {
 
 	status := responseStatus(re, err)
 	span.SetAttributes(semconv.HTTPResponseStatusCode(status))
+	requestDuration.Record(ctx, time.Since(start).Seconds(), metric.WithAttributes(
+		semconv.HTTPRequestMethodKey.String(method), semconv.HTTPRoute(route), semconv.HTTPResponseStatusCode(status)))
 	if status >= 500 {
 		span.SetStatus(codes.Error, http.StatusText(status))
 	}
