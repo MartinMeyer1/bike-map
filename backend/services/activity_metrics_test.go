@@ -137,3 +137,23 @@ func TestTrailAndUserTotalsAreGauged(t *testing.T) {
 		t.Errorf("%v users, want 4", got)
 	}
 }
+
+// TestPasswordLoginsAreCounted guarantees a password sign-in counts too,
+// as provider "password", should password auth be enabled (the e2e tests
+// do; production is Google only).
+func TestPasswordLoginsAreCounted(t *testing.T) {
+	app := newAccessTestApp(t)
+	users, err := app.FindCollectionByNameOrId("users")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := telemetrytest.NewMetrics(t)
+	e := &core.RecordAuthWithPasswordRequestEvent{RequestEvent: &core.RequestEvent{App: app}}
+	e.Collection = users
+	if err := app.OnRecordAuthWithPasswordRequest().Trigger(e, func(*core.RecordAuthWithPasswordRequestEvent) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.Delta(t, "bikemap.auth.logins", attribute.String("provider", "password")); got != 1 {
+		t.Errorf("%v logins, want 1", got)
+	}
+}

@@ -368,20 +368,31 @@ func (h *HookManagerService) setupMetricHooks(app core.App) {
 	app.OnRecordCreateRequest().BindFunc(count(ratingsCreated, "trail_ratings"))
 	app.OnRecordCreateRequest().BindFunc(count(commentsCreated, "trail_comments"))
 
-	// Sign-in is Google only (users are OAuth2-only): its first one creates
-	// the user.
+	// Production signs in with Google only (users are OAuth2-only): the
+	// first sign-in creates the user. Password sign-ins are counted should
+	// they be enabled (the e2e tests do).
+	login := func(r *core.RequestEvent, provider string) {
+		ctx := context.Background()
+		if r.Request != nil {
+			ctx = r.Request.Context()
+		}
+		authLogins.Add(ctx, 1, metric.WithAttributes(attribute.String("provider", provider)))
+	}
 	app.OnRecordAuthWithOAuth2Request().BindFunc(func(e *core.RecordAuthWithOAuth2RequestEvent) error {
 		isNew := e.IsNewRecord // e.Next() sets the record
 		err := e.Next()
 		if err == nil && e.Collection.Name == "users" {
-			ctx := context.Background()
-			if e.Request != nil {
-				ctx = e.Request.Context()
-			}
-			authLogins.Add(ctx, 1, metric.WithAttributes(attribute.String("provider", e.ProviderName)))
+			login(e.RequestEvent, e.ProviderName)
 			if isNew {
-				userSignups.Add(ctx, 1)
+				userSignups.Add(context.Background(), 1)
 			}
+		}
+		return err
+	})
+	app.OnRecordAuthWithPasswordRequest().BindFunc(func(e *core.RecordAuthWithPasswordRequestEvent) error {
+		err := e.Next()
+		if err == nil && e.Collection.Name == "users" {
+			login(e.RequestEvent, "password")
 		}
 		return err
 	})
