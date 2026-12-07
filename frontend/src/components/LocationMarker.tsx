@@ -80,24 +80,18 @@ export const LocationMarker = forwardRef<LocationMarkerRef, LocationMarkerProps>
     const element = document.createElement('div');
     element.className = marker.container;
 
-    // Painted back to front: the direction cone behind the mark, then the ring
-    // going out, the crosshair, and the disc laid over the middle of it all.
+    // Painted back to front: the direction cone behind the dot, then the ring
+    // going out, and the dot over the middle of it all.
     const cone = document.createElement('div');
     cone.className = marker.directionCone;
 
     const pulse = document.createElement('div');
     pulse.className = marker.pulse;
 
-    const ticks = document.createElement('div');
-    ticks.className = marker.ticks;
+    const dot = document.createElement('div');
+    dot.className = marker.dot;
 
-    const disc = document.createElement('div');
-    disc.className = marker.disc;
-
-    const core = document.createElement('div');
-    core.className = marker.core;
-
-    element.append(cone, pulse, ticks, disc, core);
+    element.append(cone, pulse, dot);
     coneRef.current = cone;
 
     // The mark is symmetrical about the middle of its box, so the middle of the

@@ -7,7 +7,7 @@
   "timezone": "browser",
   "refresh": "1m",
   "time": {
-    "from": "now-6h",
+    "from": "now-7d",
     "to": "now"
   },
   "schemaVersion": 41,
@@ -549,7 +549,6 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
           "decimals": 0,
           "thresholds": {
             "mode": "absolute",
@@ -573,7 +572,7 @@
     },
     {
       "type": "stat",
-      "title": "Riders",
+      "title": "Users",
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -1004,7 +1003,7 @@
     },
     {
       "type": "row",
-      "title": "Trails and riders",
+      "title": "Trails and users",
       "collapsed": false,
       "panels": [],
       "id": 21,
@@ -1154,7 +1153,7 @@
     },
     {
       "type": "timeseries",
-      "title": "Trails and riders",
+      "title": "Trails and users",
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -1176,7 +1175,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "expr": "max(bikemap_users_total{job=\"bike-map\"})",
-          "legendFormat": "riders",
+          "legendFormat": "users",
           "refId": "B"
         }
       ],
@@ -1295,7 +1294,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "expr": "sum(increase(bikemap_users_signups_total{job=\"bike-map\"}[$__rate_interval])) or vector(0)",
-          "legendFormat": "new riders",
+          "legendFormat": "new users",
           "refId": "B"
         }
       ],

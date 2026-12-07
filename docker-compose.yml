@@ -1,6 +1,6 @@
 services:
   backend:
-    image: ghcr.io/martinmeyer1/bike-map-backend:main
+    image: ghcr.io/martinmeyer1/bike-map-backend:${BIKEMAP_VERSION:-latest}
     # With a domain, PocketBase serves HTTPS on 443 with a Let's Encrypt
     # certificate (cached in pb_data) and redirects HTTP on 80 to it.
     command: ["serve", "${BASE_DOMAIN}", "--dir", "/pb_data"]

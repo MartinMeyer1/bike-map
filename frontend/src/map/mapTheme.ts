@@ -5,40 +5,11 @@
  * colours from the `:root` design tokens in App.css through `getToken`, so the
  * map and the badges cannot drift apart.
  *
- * The base maps themselves are deliberately not styled here. Each provider's
- * style document is used exactly as it is served; the only thing added to one is
- * the terrain block the 3D maps need, in vectorStyle.ts.
+ * The base maps themselves are deliberately not styled here: each provider's
+ * style document is used exactly as it is served (vectorStyle.ts).
  */
 
 import { getToken } from "../utils/colors";
-
-/* ------------------------------------------------------------------ *
- * Terrain
- * ------------------------------------------------------------------ */
-
-/**
- * The DEM behind the 3D base maps.
- *
- * Maptoolkit's own styles already declare this source under exactly this id;
- * swisstopo publishes no terrain-RGB at all, so the same one is injected into
- * its style. Over Switzerland the tiles behind it are derived from swissALTI3D,
- * so the Swiss 3D map is still standing on Swiss elevation data.
- */
-export const TERRAIN_DEM = {
-  id: "rgb-tiles",
-  spec: {
-    type: "raster-dem" as const,
-    url: "https://tiles.maptoolkit.org/terrainrgb.json",
-    encoding: "terrarium" as const,
-  },
-};
-
-/**
- * The camera never tilts (see Map.tsx), so the terrain is read entirely through
- * the parallax it gives high ground when the map is panned. That effect scales
- * with exaggeration, which is why this sits above the 1 the provider ships.
- */
-export const TERRAIN = { exaggeration: 1.4 };
 
 /* ------------------------------------------------------------------ *
  * The app's own overlays

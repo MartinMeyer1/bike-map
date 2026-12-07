@@ -1,5 +1,5 @@
 import { expect, type Locator } from '@playwright/test';
-import { mapReady, signIn, test } from './app';
+import { mapReady, offlineBaseMap, signIn, test } from './app';
 
 /**
  * Entirely on screen and the one thing a tap there hits: nothing (another
@@ -32,8 +32,7 @@ for (const [screen, size] of Object.entries(screens)) {
     await expectReachable(page.getByTitle('Base map'));
     await expectReachable(page.getByTitle('Click to get current location'));
 
-    await page.getByTitle('Base map').click();
-    await expectReachable(page.getByRole('button', { name: 'OFFLINE', exact: true }));
+    await expectReachable(await offlineBaseMap(page));
     await page.getByRole('button', { name: 'Offline settings' }).click();
     // The dialog may scroll; each control must be reachable once there.
     for (const control of [
@@ -50,3 +49,44 @@ for (const [screen, size] of Object.entries(screens)) {
     await expectReachable(page.getByRole('button', { name: 'CANCEL' }));
   });
 }
+
+// Guarantees that beside the trail panel, the area picker frames and
+// downloads the map one can see, not the strip under the panel too.
+test('the area picker takes only the map beside the panel', async ({ page, context, request, isMobile }) => {
+  test.skip(isMobile, 'the panel is beside the map on desktop only');
+  await signIn(page, request);
+  // The download runs in a worker: routed on the context, as in
+  // offline-refusals.e2e.ts. Only its bbox matters here.
+  let bbox = '';
+  await context.route('**/api/offline/osm.pmtiles?*', (route) => {
+    bbox = new URL(route.request().url()).searchParams.get('bbox') ?? '';
+    return route.abort();
+  });
+  await page.goto('/');
+  await mapReady(page);
+  await page.getByTitle('Base map').click();
+  await page.getByRole('button', { name: 'Offline settings' }).click();
+  await page.getByRole('button', { name: 'CHOOSE AREA' }).click();
+
+  const picker = page.getByRole('dialog', { name: 'Choose an area to download' });
+  const frame = picker.locator('xpath=preceding-sibling::div[1]');
+  const panel = await page.evaluate(() =>
+    Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bm-sidebar-width')),
+  );
+  expect(panel).toBeGreaterThan(0);
+  expect((await frame.boundingBox())?.x).toBe(panel);
+
+  const visible = await page.evaluate((left) => {
+    const map = window.__map;
+    const { clientWidth, clientHeight } = map.getContainer();
+    const sw = map.unproject([left, clientHeight]);
+    const ne = map.unproject([clientWidth, 0]);
+    return [sw.lng, sw.lat, ne.lng, ne.lat];
+  }, panel);
+  await page.getByRole('button', { name: 'USE THIS VIEW' }).click();
+  await expect.poll(() => bbox).not.toBe('');
+  const picked = bbox.split(',').map(Number);
+  for (const [i, edge] of visible.entries()) {
+    expect(picked[i]).toBeCloseTo(edge, 4);
+  }
+});

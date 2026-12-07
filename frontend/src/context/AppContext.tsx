@@ -3,6 +3,7 @@ import { User, MapBounds, MVTTrail } from "../types";
 import { PocketBaseService } from "../services/pocketbase";
 import { handleApiError, getErrorMessage } from "../utils/errorHandling";
 import { AppContext, AppContextValue, AppState } from "./AppContextDefinition";
+import { publishVisibleTrails } from "./visibleTrails";
 
 type AppAction =
   | { type: "SET_USER"; payload: User | null }
@@ -10,7 +11,6 @@ type AppAction =
 
   | { type: "SET_VISIBLE_TRAILS"; payload: MVTTrail[] }
   | { type: "SELECT_TRAIL"; payload: MVTTrail | null }
-  | { type: "SYNC_SELECTED_TRAIL"; payload: MVTTrail }
   | { type: "FIT_MAP_TO_BOUNDS"; payload: MapBounds | null }
 
   | { type: "SET_UPLOAD_PANEL_VISIBLE"; payload: boolean }
@@ -57,19 +57,8 @@ function appReducer(state: AppState, action: AppAction): AppState {
     case "SET_AUTH_LOADING":
       return { ...state, isAuthLoading: action.payload };
 
-    case "SET_VISIBLE_TRAILS": {
-      // Optimize: only update if trail IDs actually changed
-      const currentIds = new Set(state.visibleTrails.map((t) => t.id));
-      const newIds = new Set(action.payload.map((t) => t.id));
-
-      const hasChanged =
-        currentIds.size !== newIds.size ||
-        [...currentIds].some((id) => !newIds.has(id));
-
-      if (!hasChanged) return state; // Skip update if no changes
-
-      return { ...state, visibleTrails: action.payload };
-    }
+    case "SET_VISIBLE_TRAILS":
+      return publishVisibleTrails(state, action.payload);
     case "SELECT_TRAIL":
       // A deliberate selection, and the only thing that asks the map to frame
       // one. Deselecting does not: there is nothing to fly to.
@@ -80,12 +69,6 @@ function appReducer(state: AppState, action: AppAction): AppState {
           ? state.trailFocusRequest + 1
           : state.trailFocusRequest,
       };
-    case "SYNC_SELECTED_TRAIL":
-      // The same trail, with a fuller record than the one already held. Leaves
-      // the focus counter alone, so the camera stays where the reader put it.
-      return state.selectedTrail?.id === action.payload.id
-        ? { ...state, selectedTrail: action.payload }
-        : state;
     case "FIT_MAP_TO_BOUNDS":
       return { ...state, fitBoundsTarget: action.payload };
 
@@ -176,8 +159,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
    * one thing that genuinely wanted a second pass is handled below instead.
    */
   const urlRestoreRef = useRef(false);
-  /** The trail whose stub record is still waiting for its tiles -- see below. */
-  const enrichIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (urlRestoreRef.current) {
@@ -231,7 +212,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
         // Convert Trail to MVTTrail for compatibility. The figures the tiles
         // carry -- distance, elevation, ratings -- are not in this record, so
-        // it stands in until the tiles covering the trail load.
+        // it stands in until the tiles covering the trail load (publishVisibleTrails).
         const mvtTrail: MVTTrail = {
           id: fullTrail.id,
           name: fullTrail.name,
@@ -252,7 +233,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
           ridden: fullTrail.ridden,
         };
 
-        enrichIdRef.current = trailId;
         dispatch({ type: "SELECT_TRAIL", payload: mvtTrail });
 
         // Pan map to bbox if provided
@@ -273,29 +253,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     };
 
     restoreFromApi();
-  }, [state.visibleTrails]);
-
-  /*
-   * The stub above, upgraded the moment the trail's own tiles arrive -- the
-   * detail panel reads distance, elevation and ratings, none of which the API
-   * record carries. Syncing rather than selecting, so the camera is left alone;
-   * and once, because the ref is cleared on the way through.
-   */
-  useEffect(() => {
-    const trailId = enrichIdRef.current;
-
-    if (!trailId) {
-      return;
-    }
-
-    const full = state.visibleTrails.find((t) => t.id === trailId);
-
-    if (!full) {
-      return;
-    }
-
-    enrichIdRef.current = null;
-    dispatch({ type: "SYNC_SELECTED_TRAIL", payload: full });
   }, [state.visibleTrails]);
 
   const login = useCallback(async () => {
