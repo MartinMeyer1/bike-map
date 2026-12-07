@@ -11,6 +11,13 @@ A web app for sharing mountain bike trails with friends. Upload GPX files, rate 
 - **Routing**: the public [BRouter](https://brouter.de) instance for drawing routes
 - **Deployment**: one Docker image (the Go backend also serves the built frontend), Docker Compose, HTTPS served by PocketBase itself, built and deployed by GitHub Actions
 
+## Observability
+
+Traces, metrics and logs go to Grafana Cloud over OpenTelemetry; see
+[docs/observability.md](docs/observability.md).
+
+![Public dashboard](docs/observability/screenshots/public.png)
+
 ## Running locally
 
 ```sh

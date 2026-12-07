@@ -13,6 +13,9 @@ import (
 	"bike-map/entities"
 	"bike-map/interfaces"
 	"bike-map/pmtiles"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 )
 
 // trailTileSource is the part of the generator the archive reads.
@@ -56,12 +59,16 @@ func (a *TrailArchive) Snapshot(ctx context.Context) error {
 		return nil
 	}
 
+	ctx, span := tracer.Start(ctx, "trail_archive.build")
+	defer span.End()
 	start := time.Now()
 	data, n, err := a.render(ctx)
 	if err != nil {
+		span.SetStatus(codes.Error, err.Error())
 		a.stale.Store(true)
 		return err
 	}
+	span.SetAttributes(attribute.Int("trail_archive.tiles", n), attribute.Int("trail_archive.bytes", len(data)))
 	sum := sha256.Sum256(data)
 
 	a.mu.Lock()

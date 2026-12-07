@@ -7,6 +7,8 @@ import (
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/router"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
 )
 
 // TrailArchiveSource hands out the current archive of every trail tile.
@@ -38,6 +40,7 @@ func (h *TrailArchiveHandler) SetupRoutes(e *core.ServeEvent) {
 		re.Response.Header().Set("Cache-Control", "no-cache")
 		re.Response.Header().Set("Content-Type", "application/vnd.pmtiles")
 		http.ServeContent(re.Response, re.Request, "", built, bytes.NewReader(data))
+		trailArchiveDownloads.Add(re.Request.Context(), 1, metric.WithAttributes(attribute.Int("status", re.Status())))
 		return nil
 	})
 }

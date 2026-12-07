@@ -1,0 +1,38 @@
+{
+  "title": "BikeMap disk over 80 %",
+  "ruleGroup": "bike-map",
+  "folderUID": "${FOLDER_UID}",
+  "condition": "C",
+  "for": "10m",
+  "noDataState": "OK",
+  "execErrState": "Error",
+  "labels": {"service": "bike-map", "severity": "warning"},
+  "annotations": {
+    "summary": "The disk holding pb_data is {{ humanize $values.A.Value }} % full.",
+    "description": "Uploads, PocketBase backups and Let's Encrypt renewals fail on a full disk. Check bikemap_db_size_bytes and bikemap_storage_size_bytes on the BikeMap debug dashboard."
+  },
+  "data": [
+    {
+      "refId": "A",
+      "datasourceUid": "${DS_PROMETHEUS}",
+      "relativeTimeRange": {"from": 600, "to": 0},
+      "model": {
+        "refId": "A",
+        "expr": "100 * (1 - max(bikemap_disk_free_bytes{job=\"bike-map\"}) / max(bikemap_disk_total_bytes{job=\"bike-map\"}))",
+        "instant": true,
+        "range": false
+      }
+    },
+    {
+      "refId": "C",
+      "datasourceUid": "__expr__",
+      "relativeTimeRange": {"from": 0, "to": 0},
+      "model": {
+        "refId": "C",
+        "type": "threshold",
+        "expression": "A",
+        "conditions": [{"evaluator": {"type": "gt", "params": [80]}}]
+      }
+    }
+  ]
+}

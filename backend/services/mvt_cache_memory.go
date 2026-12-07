@@ -8,6 +8,9 @@ import (
 
 	"bike-map/entities"
 	"bike-map/interfaces"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
 )
 
 // cacheEntry represents a cached tile with response data and status
@@ -48,12 +51,17 @@ func (m *MVTMemoryStorage) GetMaxZoom() int {
 }
 
 // GetTile retrieves a tile, requesting generation if needed
-func (m *MVTMemoryStorage) GetTile(_ context.Context, c entities.TileCoordinates) ([]byte, error) {
+func (m *MVTMemoryStorage) GetTile(ctx context.Context, c entities.TileCoordinates) ([]byte, error) {
 	if c.Z < m.minZoom || c.Z > m.maxZoom {
 		return nil, fmt.Errorf("zoom level %d out of range [%d, %d]", c.Z, m.minZoom, m.maxZoom)
 	}
 
 	data, status, _ := m.GetTileWithStatus(c)
+	cache := "hit"
+	if status == interfaces.TileInvalidated {
+		cache = "miss"
+	}
+	tileRequests.Add(ctx, 1, metric.WithAttributes(attribute.String("cache", cache), attribute.Int("zoom", c.Z)))
 
 	switch status {
 	case interfaces.TileValid:
@@ -65,7 +73,7 @@ func (m *MVTMemoryStorage) GetTile(_ context.Context, c entities.TileCoordinates
 	case interfaces.TileInvalidated:
 		// Request priority generation
 		if m.tileRequester != nil {
-			newData, err := m.tileRequester.RequestTile(c)
+			newData, err := m.tileRequester.RequestTile(ctx, c)
 			if err != nil {
 				// Timeout - return stale data if available
 				if len(data) > 0 {
@@ -123,8 +131,16 @@ func (m *MVTMemoryStorage) StoreTile(c entities.TileCoordinates, data []byte) er
 	return nil
 }
 
+// Len is the number of tiles in the cache.
+func (m *MVTMemoryStorage) Len() int {
+	m.cacheMutex.RLock()
+	defer m.cacheMutex.RUnlock()
+	return len(m.cache)
+}
+
 // InvalidateTiles marks multiple tiles as needing regeneration
 func (m *MVTMemoryStorage) InvalidateTiles(tiles []entities.TileCoordinates) error {
+	tilesInvalidated.Add(context.Background(), int64(len(tiles)))
 	m.cacheMutex.Lock()
 	for _, c := range tiles {
 		tileKey := fmt.Sprintf("%d-%d-%d", c.Z, c.X, c.Y)

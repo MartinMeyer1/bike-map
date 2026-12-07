@@ -25,6 +25,8 @@ import (
 	"github.com/paulmach/orb/maptile"
 	"github.com/paulmach/orb/maptile/tilecover"
 	"github.com/paulmach/orb/simplify"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
 
 	_ "modernc.org/sqlite"
 )
@@ -134,6 +136,16 @@ func (g *MVTGeneratorSQLite) GetMinZoom() int { return g.minZoom }
 
 // GetMaxZoom returns the maximum zoom level for MVT tiles
 func (g *MVTGeneratorSQLite) GetMaxZoom() int { return g.maxZoom }
+
+// Ping fails if the tile index cannot be read.
+func (g *MVTGeneratorSQLite) Ping(ctx context.Context) error {
+	var n int
+	err := g.db.QueryRowContext(ctx, "SELECT 1 FROM trail_tiles LIMIT 1").Scan(&n)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil // no trail yet
+	}
+	return err
+}
 
 // Close closes the database
 func (g *MVTGeneratorSQLite) Close() error { return g.db.Close() }
@@ -432,6 +444,19 @@ func (g *MVTGeneratorSQLite) tilesOf(ctx context.Context, query string, args ...
 // crossing it, and a "trail_endpoints" layer with the start and end markers
 // that fall inside it. A tile without trails is empty (no bytes).
 func (g *MVTGeneratorSQLite) GetTile(ctx context.Context, c entities.TileCoordinates) ([]byte, error) {
+	start := time.Now()
+	data, err := g.render(ctx, c)
+	if err == nil {
+		zoom := metric.WithAttributes(attribute.Int("zoom", c.Z))
+		tileRenderDuration.Record(ctx, time.Since(start).Seconds(), zoom)
+		if len(data) > 0 {
+			tileSize.Record(ctx, int64(len(data)), zoom)
+		}
+	}
+	return data, err
+}
+
+func (g *MVTGeneratorSQLite) render(ctx context.Context, c entities.TileCoordinates) ([]byte, error) {
 	if c.Z < 0 || c.Z > 30 {
 		return nil, fmt.Errorf("invalid zoom %d", c.Z)
 	}

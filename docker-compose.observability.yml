@@ -1,0 +1,19 @@
+# Local observability stack for development: Grafana, Prometheus, Loki and
+# Tempo behind an OpenTelemetry collector, in one container. Production
+# exports to Grafana Cloud instead (docs/observability.md).
+#
+#   docker compose -f docker-compose.observability.yml up -d
+#   cd backend && OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 go run . serve
+#
+# Grafana: http://localhost:3001 (anonymous admin; Vite has port 3000).
+services:
+  lgtm:
+    image: grafana/otel-lgtm:0.42.0@sha256:4985d774edb38c05314eb517b929af7464340d8e025e4aff789d395ca74281f1
+    ports:
+      - "3001:3000" # Grafana
+      - "4318:4318" # OTLP over HTTP
+    volumes:
+      - lgtm:/data
+
+volumes:
+  lgtm:

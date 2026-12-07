@@ -6,13 +6,13 @@ import (
 	"fmt"
 	"hash/crc32"
 	"log"
-	"net/http"
 	"os"
 	"path/filepath"
 
 	"bike-map/apiHandlers"
 	"bike-map/config"
 	"bike-map/dem"
+	"bike-map/telemetry"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
@@ -42,6 +42,7 @@ type AppService struct {
 	trailArchiveHandler *apiHandlers.TrailArchiveHandler
 	frontendHandler     *apiHandlers.FrontendHandler
 	offlineHandler      *apiHandlers.OfflineHandler
+	healthHandler       *apiHandlers.HealthHandler
 }
 
 // NewAppService creates a new application service with all dependencies properly wired
@@ -73,7 +74,8 @@ func (a *AppService) initializeServices() error {
 	var err error
 	dataDir, _ := filepath.Abs(a.app.DataDir())
 	tileDB := fmt.Sprintf("bikemap-trails-%08x.db", crc32.ChecksumIEEE([]byte(dataDir)))
-	a.tileGenerator, err = NewMVTGeneratorSQLite(filepath.Join(os.TempDir(), tileDB))
+	tileIndex := filepath.Join(os.TempDir(), tileDB)
+	a.tileGenerator, err = NewMVTGeneratorSQLite(tileIndex)
 	if err != nil {
 		// Without it there are no tiles and the map is empty: fail so the
 		// process exits and Docker restarts it, rather than run on silently.
@@ -107,7 +109,7 @@ func (a *AppService) initializeServices() error {
 	}
 
 	// Elevations of uploaded GPX come from the same terrain as offline maps.
-	a.elevations = dem.Source{Client: &http.Client{}, URL: cmp.Or(a.config.Offline.DEMURL, mapterhornPlanet)}
+	a.elevations = dem.Source{Client: telemetry.HTTPClient(), URL: cmp.Or(a.config.Offline.DEMURL, mapterhornPlanet)}
 
 	// Initialize hook manager service
 	a.hookManagerService = NewHookManagerService(
@@ -122,7 +124,12 @@ func (a *AppService) initializeServices() error {
 	}
 	a.metaHandler = apiHandlers.NewMetaHandler(a.app, a.config.Server.PublicURL)
 	a.frontendHandler = apiHandlers.NewFrontendHandler(a.config.Server.FrontendDir)
-	a.offlineHandler = apiHandlers.NewOfflineHandler(offlineSources(&http.Client{}, a.config.Offline), offlineLimits)
+	a.offlineHandler = apiHandlers.NewOfflineHandler(offlineSources(telemetry.HTTPClient(), a.config.Offline), offlineLimits)
+	a.healthHandler = apiHandlers.NewHealthHandler(healthChecks(a.app, a.tileGenerator))
+
+	if _, err := RegisterGauges(a.app, a.mvtService, tileIndex); err != nil {
+		return fmt.Errorf("gauges: %w", err)
+	}
 
 	return nil
 }
@@ -169,6 +176,10 @@ func (a *AppService) SetupHooks() {
 
 // SetupRoutes configures all HTTP routes
 func (a *AppService) SetupRoutes(e *core.ServeEvent) {
+	apiHandlers.ObserveRequests(e)
+	CountUploads(e)
+	a.healthHandler.SetupRoutes(e)
+
 	if a.metaHandler != nil {
 		a.metaHandler.SetupRoutes(e)
 	}
@@ -218,4 +229,16 @@ func (a *AppService) Close() error {
 	}
 
 	return nil
+}
+
+// healthChecks are what the backend cannot serve without: PocketBase's
+// database, and the tile index (no tiles, an empty map).
+func healthChecks(app core.App, tiles *MVTGeneratorSQLite) map[string]apiHandlers.HealthCheck {
+	return map[string]apiHandlers.HealthCheck{
+		"database": func(ctx context.Context) error {
+			_, err := app.DB().NewQuery("SELECT 1").WithContext(ctx).Execute()
+			return err
+		},
+		"tile_index": tiles.Ping,
+	}
 }
