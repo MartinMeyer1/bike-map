@@ -18,8 +18,8 @@ import RouteDrawer from './RouteDrawer';
 import { LocationMarker, LocationMarkerRef } from './LocationMarker';
 import { UserPosition } from '../hooks/useGeolocation';
 
-/** Valais, Switzerland. MapLibre takes a centre as [lng, lat]. */
-const INITIAL_CENTER: [number, number] = [7.65, 46.2];
+/** Sion, Valais. MapLibre takes a centre as [lng, lat]. */
+const INITIAL_CENTER: [number, number] = [7.36, 46.233];
 const INITIAL_ZOOM = 10;
 
 interface MapProps {
