@@ -130,7 +130,7 @@ migration.
 
 ## Updating dependencies
 
-Renovate (`renovate.json`, GitHub app) does it: PRs against `develop` on
+Renovate (`renovate.json`, GitHub app) does it: PRs against `main` on
 Monday mornings, only for releases at least 3 days old. Minor/patch updates
 of stable (≥ 1.0) packages, digests and the weekly npm lockfile refresh
 automerge once CI is green; majors and 0.x packages wait for a human.
@@ -140,9 +140,7 @@ go directive bumped with the golang image); keep the two in sync. Check a
 config change with `npx --package renovate renovate-config-validator`.
 
 A Go vulnerability in what is deployed shows up in the nightly scan of `main`
-(`vulnerabilities.yml`). The fix lands on `develop` first (Renovate);
-release `develop` to `main`, or cherry-pick the Renovate commit onto `main`
-if `develop` holds unreleased work.
+(`vulnerabilities.yml`). Renovate fixes it on `main`; then release.
 
 - **PocketBase**: read its changelog before every bump (it ships in the
   module: `$(go env GOMODCACHE)/ganigeorgiev.com/pocketbase/pocketbase@vX/CHANGELOG.md`).
@@ -168,6 +166,19 @@ if `develop` holds unreleased work.
   the ranges say what is actually installed.
 - **TypeScript**: stays on 6.x until `typescript-eslint` accepts 7
   (`npm view typescript-eslint peerDependencies`).
+
+## Releasing
+
+`main` is what can be released, `develop` holds work in progress. Pushing a
+version tag builds the image, runs the tests on that commit and deploys it
+(`docker.yml`).
+
+- Dependency updates: the *Release* workflow (`release.yml`) tags `main` as a
+  patch version if it holds nothing but Renovate commits since the last tag.
+- Our own work: merge `develop` into `main` with a pull request, then create
+  the release.
+
+Renovate's updates reach `develop` by merging `main` into it.
 
 ## Running locally
 

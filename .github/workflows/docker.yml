@@ -6,6 +6,7 @@ on:
     tags: [ '*.*.*' ]
   pull_request:
     branches: [ "main" ]
+  workflow_dispatch: # On the tag release.yml makes
 
 env:
   REGISTRY: ghcr.io
