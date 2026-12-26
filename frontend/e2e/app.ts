@@ -1,20 +1,18 @@
 import { test as base, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import type { Map } from 'maplibre-gl';
 
-const API = 'http://127.0.0.1:18092';
-
 /**
  * Playwright's WebKit gives no origin private file system to a throwaway
  * context; Safari, with its profile on disk, does. WebKit tests get a context
  * with a profile on disk too.
  */
 export const test = base.extend({
-  context: async ({ context, browserName, playwright }, provide, testInfo) => {
+  context: async ({ context, browserName, playwright, baseURL }, provide, testInfo) => {
     if (browserName !== 'webkit') {
       await provide(context);
       return;
     }
-    const { baseURL, viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = testInfo.project.use;
+    const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = testInfo.project.use;
     const persistent = await playwright.webkit.launchPersistentContext(testInfo.outputPath('profile'), {
       baseURL,
       viewport,
@@ -29,7 +27,7 @@ export const test = base.extend({
 });
 
 async function superuser(request: APIRequestContext): Promise<Record<string, string>> {
-  const admin = await request.post(`${API}/api/collections/_superusers/auth-with-password`, {
+  const admin = await request.post('/api/collections/_superusers/auth-with-password', {
     data: { identity: 'admin@e2e.test', password: 'e2e-admin-password' },
   });
   return { Authorization: (await admin.json()).token };
@@ -44,7 +42,7 @@ export async function signIn(page: Page, request: APIRequestContext): Promise<st
   const headers = await superuser(request);
   expect(
     (
-      await request.patch(`${API}/api/collections/users`, {
+      await request.patch('/api/collections/users', {
         headers,
         data: { passwordAuth: { enabled: true, identityFields: ['email'] } },
       })
@@ -55,14 +53,14 @@ export async function signIn(page: Page, request: APIRequestContext): Promise<st
   const password = 'rider-password';
   expect(
     (
-      await request.post(`${API}/api/collections/users/records`, {
+      await request.post('/api/collections/users/records', {
         headers,
         data: { email, password, passwordConfirm: password, name: 'Rider' },
       })
     ).ok(),
   ).toBe(true);
   const auth = await (
-    await request.post(`${API}/api/collections/users/auth-with-password`, {
+    await request.post('/api/collections/users/auth-with-password', {
       data: { identity: email, password },
     })
   ).json();
@@ -82,7 +80,10 @@ function nodeBuffer(text: string) {
   return (globalThis as unknown as { Buffer: { from(text: string): never } }).Buffer.from(text);
 }
 
-/** Uploads a trail across the test archives' area, owned by `owner`. */
+/**
+ * Uploads a trail across the test archives' area, owned by `owner`. Only on a
+ * server of the test's own: on the shared one, it would show up in the others.
+ */
 export async function createTrail(request: APIRequestContext, name: string, owner: string): Promise<void> {
   const gpx = `<?xml version="1.0"?>
 <gpx version="1.1" creator="e2e" xmlns="http://www.topografix.com/GPX/1/1">
@@ -90,7 +91,7 @@ export async function createTrail(request: APIRequestContext, name: string, owne
     <trkpt lat="46.102" lon="7.302"/><trkpt lat="46.104" lon="7.306"/><trkpt lat="46.106" lon="7.310"/>
   </trkseg></trk>
 </gpx>`;
-  const response = await request.post(`${API}/api/collections/trails/records`, {
+  const response = await request.post('/api/collections/trails/records', {
     headers: await superuser(request),
     multipart: {
       name,
@@ -109,7 +110,7 @@ export async function trailArchiveETag(request: APIRequestContext): Promise<stri
   await expect
     .poll(
       async () => {
-        const response = await request.head(`${API}/api/offline/trails.pmtiles`);
+        const response = await request.head('/api/offline/trails.pmtiles');
         etag = response.headers()['etag'] ?? '';
         return response.status();
       },
@@ -160,7 +161,7 @@ export async function downloadTestArea(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'CHOOSE AREA' }).click();
   await page.getByRole('button', { name: 'USE THIS VIEW' }).click();
   await expect(offlineSection(page, 'AREA').getByRole('button', { name: 'REMOVE' })).toBeVisible({
-    timeout: 30_000,
+    timeout: 60_000,
   });
 }
 

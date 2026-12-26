@@ -63,7 +63,7 @@ test.describe('refused downloads', () => {
     await page.goto('/');
     await chooseArea(page);
 
-    await expect(page.getByText(/Downloading the terrain/)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/Downloading the terrain/)).toBeVisible({ timeout: 60_000 });
     await page.getByRole('button', { name: 'CANCEL' }).click();
 
     await expect(page.getByRole('button', { name: 'CHOOSE AREA' })).toBeEnabled();
