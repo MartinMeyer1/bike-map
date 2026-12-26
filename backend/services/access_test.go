@@ -70,6 +70,9 @@ func newTestApp(t testing.TB, orchestration *OrchestrationService) *tests.TestAp
 	if err != nil {
 		t.Fatal(err)
 	}
+	// PocketBase's cron has a data race when an app stops as the minute turns,
+	// and no test needs it.
+	app.OnServe().Unbind("__pbCronStart__")
 	setupCollections(t, app)
 	NewHookManagerService(NewAuthService(&config.Config{}), orchestration, nil).SetupAllHooks(app)
 

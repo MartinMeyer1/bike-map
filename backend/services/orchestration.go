@@ -127,7 +127,6 @@ func (o *OrchestrationService) processPriorityRequest(req TileRequest) {
 	// and an error would cache an empty tile.
 	ctx, span := tracer.Start(context.WithoutCancel(req.Ctx), "tile.render",
 		trace.WithAttributes(attribute.Int("tile.zoom", req.Coords.Z)))
-	defer span.End()
 
 	data, err := o.mvtGenerator.GetTile(ctx, req.Coords)
 	if err != nil {
@@ -141,7 +140,8 @@ func (o *OrchestrationService) processPriorityRequest(req TileRequest) {
 		log.Printf("Failed to store priority tile: %v", err)
 	}
 
-	// Send response
+	// Before the response: who receives it may read the span.
+	span.End()
 	req.Response <- data
 }
 
