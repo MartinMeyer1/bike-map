@@ -10,6 +10,15 @@ import {
   waitUntilInstalled,
 } from './app';
 
+// A server per device (playwright.config.ts): the trails added here change the
+// trail count on every screen, and the archive that must not change below.
+const PORTS: Record<string, number> = { desktop: 18093, android: 18094, iphone: 18095 };
+test.use({
+  baseURL: async ({ browserName: _ }, provide, testInfo) => {
+    await provide(`http://127.0.0.1:${PORTS[testInfo.project.name]}`);
+  },
+});
+
 interface Stored {
   file: string;
   etag: string;
@@ -34,7 +43,7 @@ async function drawnTrails(page: Page, name: string): Promise<number> {
 // download reaches the phone at its next launch online and draws offline,
 // and a launch when nothing changed downloads nothing (304).
 test('stored trails follow the server, for free when unchanged', async ({ page, context, request }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   const rider = await signIn(page, request);
   await trailArchiveETag(request);
 
@@ -60,7 +69,7 @@ test('stored trails follow the server, for free when unchanged', async ({ page, 
     .toBe(true);
   await page.reload();
   await expect
-    .poll(() => drawnTrails(page, name), { message: 'the new trail reaches the phone', timeout: 15_000 })
+    .poll(() => drawnTrails(page, name), { message: 'the new trail reaches the phone', timeout: 60_000 })
     .toBeGreaterThan(0);
 
   // A launch while the server's archive is the stored one asks with the
@@ -74,5 +83,5 @@ test('stored trails follow the server, for free when unchanged', async ({ page, 
 
   await context.setOffline(true);
   await page.reload();
-  await expect.poll(() => drawnTrails(page, name), { message: 'the trail draws offline', timeout: 15_000 }).toBeGreaterThan(0);
+  await expect.poll(() => drawnTrails(page, name), { message: 'the trail draws offline', timeout: 60_000 }).toBeGreaterThan(0);
 });

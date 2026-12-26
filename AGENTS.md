@@ -160,8 +160,9 @@ if `develop` holds unreleased work.
 - **Docker images** are pinned to an exact tag plus the multi-arch index
   digest (`image:tag@sha256:…`, digest from
   `docker buildx imagetools inspect <image:tag>`), in the `Dockerfile`.
-  Never `latest` or a bare major. The exception is our own
-  `bike-map-backend:main` in the compose file, which CI builds.
+  Never `latest` or a bare major. The exceptions are our own
+  `bike-map-backend:main` in the compose file, which CI builds, and the
+  Playwright image, which only runs tests (see Tests).
 - **npm**: `npm update` only moves the lockfile and leaves the
   `package.json` ranges behind; bump with `npm install <pkg>@<version>` so
   the ranges say what is actually installed.
@@ -185,11 +186,12 @@ cd frontend && npm run e2e:docker                    # end-to-end, in the Playwr
 
 End-to-end tests (`frontend/e2e/*.e2e.ts`, Playwright) run the production
 build served by the real backend (`e2e/backend.sh`: fresh database, port
-18092) as a desktop, an Android phone (Chromium) and an iPhone (WebKit,
-Safari's engine). `npm run e2e:docker` runs them in the same image as CI,
+18092, shared by all tests: one that adds trails needs a server of its own,
+as `offline-trails.e2e.ts` has) as a desktop, an Android phone (Chromium)
+and an iPhone (WebKit, Safari's engine). `npm run e2e:docker` runs them in the same image as CI,
 browsers included; `npm run e2e` runs them with locally installed browsers
-(`npx playwright install`). The image tag follows `@playwright/test`
-(Renovate groups them). Emulation does not cover the real Safari toolbar,
+(`npx playwright install`). The image tag is the version of the
+installed `@playwright/test`, so they cannot drift apart. Emulation does not cover the real Safari toolbar,
 notches, system bars, installing, or Safari's storage eviction. Before a
 release that touches offline maps, on a real iPhone: add the app to the
 Home Screen, download an area, switch to airplane mode, relaunch it, and

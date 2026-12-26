@@ -49,7 +49,7 @@ test('a downloaded area draws with no network', async ({ page, context, request 
             ([source, sourceLayer]) => window.__map?.querySourceFeatures(source, { sourceLayer }).length ?? 0,
             [source, layer],
           ),
-        { message: `${source} draws offline`, timeout: 15_000 },
+        { message: `${source} draws offline` },
       )
       .toBeGreaterThan(0);
   }
