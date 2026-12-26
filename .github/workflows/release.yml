@@ -4,7 +4,7 @@ name: Release
 # version. If main also holds other work, its version is left to a human.
 on:
   schedule:
-    - cron: "17 9 * * *" # By day: a failed deployment is not rolled back
+    - cron: "17 2 * * *"
   workflow_dispatch:
 
 concurrency: release

@@ -173,7 +173,7 @@ A Go vulnerability in what is deployed shows up in the nightly scan of `main`
 version tag builds the image, runs the tests on that commit and deploys it
 (`docker.yml`).
 
-- Dependency updates: every day, the *Release* workflow (`release.yml`) tags
+- Dependency updates: every night, the *Release* workflow (`release.yml`) tags
   `main` as a patch version if it holds nothing but Renovate commits since the last tag.
 - Our own work: merge `develop` into `main` with a pull request, then create
   the release.
