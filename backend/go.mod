@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	ganigeorgiev.com/pocketbase/pocketbase v0.43.3
-	github.com/paulmach/orb v0.14.0
+	github.com/paulmach/orb v0.15.0
 	go.opentelemetry.io/contrib/bridges/otelslog v0.21.1
 	go.opentelemetry.io/contrib/instrumentation/host v0.73.0
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.73.0
