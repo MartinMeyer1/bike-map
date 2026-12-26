@@ -139,7 +139,7 @@ Vulnerability fixes skip the schedule. The rules below are encoded there
 go directive bumped with the golang image); keep the two in sync. Check a
 config change with `npx --package renovate renovate-config-validator`.
 
-A vulnerability in what is deployed shows up in the nightly scan of `main`
+A Go vulnerability in what is deployed shows up in the nightly scan of `main`
 (`vulnerabilities.yml`). Renovate fixes it on `main`; then release.
 
 - **PocketBase**: read its changelog before every bump (it ships in the
@@ -210,10 +210,10 @@ check the map, the trails and that no control sits under the notch, the
 home indicator or Safari's toolbar.
 
 CI (`.github/workflows/test.yml`) runs all of the above, end-to-end included, on pushes and PRs to
-`main` and `develop`. `.github/workflows/vulnerabilities.yml` scans
-dependencies (`govulncheck`, `npm audit`) on the same events and every night
-on `main`; it fails only when a fix exists (and, for Go, the code reaches the
-vulnerable function).
+`main` and `develop`. `.github/workflows/vulnerabilities.yml` scans the
+Go dependencies (`govulncheck`) every night on `main`, never on PRs; it fails
+only when a fix exists and the code reaches the vulnerable function. npm is
+left to Dependabot alerts.
 
 Where things are tested:
 
