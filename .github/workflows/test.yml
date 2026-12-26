@@ -5,6 +5,7 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
+  workflow_call: # Before a release is deployed (docker.yml)
 
 jobs:
   backend:
@@ -41,10 +42,9 @@ jobs:
       - run: npm test
 
   # The production build, served by the backend, in Chromium (desktop,
-  # Android) and WebKit (iPhone). Same image as `npm run e2e:docker`.
+  # Android) and WebKit (iPhone).
   e2e:
     runs-on: ubuntu-latest
-    container: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
     defaults:
       run:
         working-directory: frontend
@@ -54,8 +54,13 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - run: npm run e2e
+      - run: npm run e2e:docker
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:

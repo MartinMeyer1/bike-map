@@ -130,7 +130,7 @@ migration.
 
 ## Updating dependencies
 
-Renovate (`renovate.json`, GitHub app) does it: PRs against `develop` on
+Renovate (`renovate.json`, GitHub app) does it: PRs against `main` on
 Monday mornings, only for releases at least 3 days old. Minor/patch updates
 of stable (≥ 1.0) packages, digests and the weekly npm lockfile refresh
 automerge once CI is green; majors and 0.x packages wait for a human.
@@ -139,10 +139,8 @@ Vulnerability fixes skip the schedule. The rules below are encoded there
 go directive bumped with the golang image); keep the two in sync. Check a
 config change with `npx --package renovate renovate-config-validator`.
 
-A vulnerability in what is deployed shows up in the nightly scan of `main`
-(`vulnerabilities.yml`). The fix lands on `develop` first (Renovate);
-release `develop` to `main`, or cherry-pick the Renovate commit onto `main`
-if `develop` holds unreleased work.
+A Go vulnerability in what is deployed shows up in the nightly scan of `main`
+(`vulnerabilities.yml`). Renovate fixes it on `main`; then release.
 
 - **PocketBase**: read its changelog before every bump (it ships in the
   module: `$(go env GOMODCACHE)/ganigeorgiev.com/pocketbase/pocketbase@vX/CHANGELOG.md`).
@@ -160,13 +158,27 @@ if `develop` holds unreleased work.
 - **Docker images** are pinned to an exact tag plus the multi-arch index
   digest (`image:tag@sha256:…`, digest from
   `docker buildx imagetools inspect <image:tag>`), in the `Dockerfile`.
-  Never `latest` or a bare major. The exception is our own
-  `bike-map-backend:main` in the compose file, which CI builds.
+  Never `latest` or a bare major. The exceptions are our own
+  `bike-map-backend:main` in the compose file, which CI builds, and the
+  Playwright image, which only runs tests (see Tests).
 - **npm**: `npm update` only moves the lockfile and leaves the
   `package.json` ranges behind; bump with `npm install <pkg>@<version>` so
   the ranges say what is actually installed.
 - **TypeScript**: stays on 6.x until `typescript-eslint` accepts 7
   (`npm view typescript-eslint peerDependencies`).
+
+## Releasing
+
+`main` is what can be released, `develop` holds work in progress. Pushing a
+version tag builds the image, runs the tests on that commit and deploys it
+(`docker.yml`).
+
+- Dependency updates: the *Release* workflow (`release.yml`) tags `main` as a
+  patch version if it holds nothing but Renovate commits since the last tag.
+- Our own work: merge `develop` into `main` with a pull request, then create
+  the release.
+
+Renovate's updates reach `develop` by merging `main` into it.
 
 ## Running locally
 
@@ -185,11 +197,12 @@ cd frontend && npm run e2e:docker                    # end-to-end, in the Playwr
 
 End-to-end tests (`frontend/e2e/*.e2e.ts`, Playwright) run the production
 build served by the real backend (`e2e/backend.sh`: fresh database, port
-18092) as a desktop, an Android phone (Chromium) and an iPhone (WebKit,
-Safari's engine). `npm run e2e:docker` runs them in the same image as CI,
+18092, shared by all tests: one that adds trails needs a server of its own,
+as `offline-trails.e2e.ts` has) as a desktop, an Android phone (Chromium)
+and an iPhone (WebKit, Safari's engine). `npm run e2e:docker` runs them in the same image as CI,
 browsers included; `npm run e2e` runs them with locally installed browsers
-(`npx playwright install`). The image tag follows `@playwright/test`
-(Renovate groups them). Emulation does not cover the real Safari toolbar,
+(`npx playwright install`). The image tag is the version of the
+installed `@playwright/test`, so they cannot drift apart. Emulation does not cover the real Safari toolbar,
 notches, system bars, installing, or Safari's storage eviction. Before a
 release that touches offline maps, on a real iPhone: add the app to the
 Home Screen, download an area, switch to airplane mode, relaunch it, and
@@ -197,10 +210,10 @@ check the map, the trails and that no control sits under the notch, the
 home indicator or Safari's toolbar.
 
 CI (`.github/workflows/test.yml`) runs all of the above, end-to-end included, on pushes and PRs to
-`main` and `develop`. `.github/workflows/vulnerabilities.yml` scans
-dependencies (`govulncheck`, `npm audit`) on the same events and every night
-on `main`; it fails only when a fix exists (and, for Go, the code reaches the
-vulnerable function).
+`main` and `develop`. `.github/workflows/vulnerabilities.yml` scans the
+Go dependencies (`govulncheck`) every night on `main`, never on PRs; it fails
+only when a fix exists and the code reaches the vulnerable function. npm is
+left to Dependabot alerts.
 
 Where things are tested:
 

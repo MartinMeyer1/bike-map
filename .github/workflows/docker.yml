@@ -6,6 +6,7 @@ on:
     tags: [ '*.*.*' ]
   pull_request:
     branches: [ "main" ]
+  workflow_dispatch: # On the tag release.yml makes
 
 env:
   REGISTRY: ghcr.io
@@ -69,8 +70,13 @@ jobs:
           DIGEST: ${{ steps.build-and-push-backend.outputs.digest }}
         run: echo "${TAGS}" | xargs -I {} cosign sign --yes {}@${DIGEST}
 
+  # On the tagged commit itself: a tag can point at any commit.
+  test:
+    if: startsWith(github.ref, 'refs/tags/')
+    uses: ./.github/workflows/test.yml
+
   deploy:
-    needs: build-backend
+    needs: [build-backend, test]
     if: startsWith(github.ref, 'refs/tags/')
     uses: ./.github/workflows/deploy.yml
     with:

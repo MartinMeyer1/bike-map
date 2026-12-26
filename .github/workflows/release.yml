@@ -1,0 +1,43 @@
+name: Release
+
+# Releases the dependency updates Renovate merged into main as a patch
+# version. If main also holds other work, its version is left to a human.
+on:
+  workflow_dispatch:
+
+concurrency: release
+
+permissions:
+  contents: write
+  actions: write # start docker.yml
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Release dependency updates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(git tag --list --sort=-version:refname | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1)
+          if [ "$(git rev-list --count "$last..HEAD")" = 0 ]; then
+            echo "::notice::Nothing new since $last."
+            exit 0
+          fi
+          own=$(git log --no-merges --format='%an: %s' "$last..HEAD" | grep -v '^renovate\[bot\]: ' || true)
+          if [ -n "$own" ]; then
+            echo "::notice::Not released: main holds more than dependency updates since $last."
+            echo "$own"
+            exit 0
+          fi
+
+          version=${last%.*}.$((${last##*.} + 1))
+          gh release create "$version" --target "$(git rev-parse HEAD)" --generate-notes --notes-start-tag "$last"
+          # A tag made by a workflow starts no other: start the build, which
+          # deploys once the tests pass on the tag
+          gh workflow run docker.yml --ref "$version"
+          echo "::notice::Released $version."
