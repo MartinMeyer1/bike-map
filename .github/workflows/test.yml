@@ -5,6 +5,7 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
+  workflow_call: # Before a release is deployed (docker.yml)
 
 jobs:
   backend:
